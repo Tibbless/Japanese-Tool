@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useContent, useLevel } from '../lib/progress';
 import { useStore } from '../lib/store';
+import { loadContent } from '../lib/data';
 import type { Content } from '../lib/data';
 import { useStrandTimer } from '../lib/activity';
 import { InteractiveText } from '../components/Reader';
@@ -10,9 +11,15 @@ import { shuffle } from '../lib/japanese';
 
 /** [Japanese, English, Tatoeba id (base 36), "ja|en" authors, word keys: study-list index, "j"+JMdict id, or -1 (unknown)] */
 type Row = [string, string, string, string, (number | string)[]];
+/** The feed's word keys index vocab.json; if the two files come from different builds, drop the list keys rather than mislabel words. */
+async function feedRows(f: { check: string; rows: Row[] }): Promise<Row[]> {
+  const v = [...(await loadContent()).vocab.values()];
+  if (f.check === `${v.length}:${v[0].id}:${v[v.length - 1].id}`) return f.rows;
+  return f.rows.map((r) => [r[0], r[1], r[2], r[3], r[4].map((k) => (typeof k === 'number' ? -1 : k))]);
+}
 
 let feedCache: Promise<Row[]> | null = null;
-const loadFeed = () => (feedCache ??= fetch(`${import.meta.env.BASE_URL}data/feed.json`).then((r) => { if (!r.ok) throw new Error('Could not load the sentence feed.'); return r.json(); }));
+const loadFeed = () => (feedCache ??= fetch(`${import.meta.env.BASE_URL}data/feed.json`).then((r) => { if (!r.ok) throw new Error('Could not load the sentence feed.'); return r.json(); }).then(feedRows));
 
 export default function Feed() {
   useStrandTimer('input');

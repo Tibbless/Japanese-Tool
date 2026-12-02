@@ -222,3 +222,33 @@ describe('optimizer input', () => {
     expect(items.deltas).toEqual([0, 1, 0, 1, 3]);
   });
 });
+
+describe('stored data from older versions', () => {
+  it('migrates v2 and v3 state: drops old grammar ids, moves merged list items', () => {
+    const migrate = useStore.persist.getOptions().migrate!;
+    const now = Date.now();
+    const old = {
+      cards: {
+        'grammar:g5-1:cloze': { ...newCard('grammar:g5-1:cloze', now) },
+        'vocab:かける|かける:meaning': { ...newCard('vocab:かける|かける:meaning', now), reps: 7 },
+        'vocab:学校|がっこう:meaning': { ...newCard('vocab:学校|がっこう:meaning', now) },
+      },
+      revlog: { 'vocab:かける|かける:meaning': [1, 3] },
+    };
+    const out = migrate(JSON.parse(JSON.stringify(old)), 2) as { cards: Record<string, CardRec>; revlog: Record<string, number[]> };
+    expect(out.cards['grammar:g5-1:cloze']).toBeUndefined();
+    expect(out.cards['vocab:掛ける|かける:meaning'].reps).toBe(7);
+    expect(out.cards['vocab:掛ける|かける:meaning'].id).toBe('vocab:掛ける|かける:meaning');
+    expect(out.revlog['vocab:掛ける|かける:meaning']).toEqual([1, 3]);
+    expect(out.cards['vocab:学校|がっこう:meaning']).toBeTruthy();
+  });
+  it('fills in settings added since an old backup was made', () => {
+    useStore.getState().importState(JSON.stringify({ state: { cards: {}, settings: { dailyMinutes: 30 } } }));
+    const s = useStore.getState().settings;
+    expect(s.dailyMinutes).toBe(30);
+    expect(s.balance).toBe('balanced');
+    expect(s.smartFurigana).toBe(true);
+    expect(s.easyDays).toHaveLength(7);
+    expect(useStore.getState().feed.seen).toEqual([]);
+  });
+});

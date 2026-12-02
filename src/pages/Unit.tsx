@@ -24,8 +24,8 @@ export default function UnitPage() {
   const nav = useNavigate();
   if (!content) return <p>Loading…</p>;
   const u = content.units.get(id);
-  if (!u) return <p>Unit not found. <Link to="/path">Back to path</Link></p>;
-  if (!isUnlocked(content, u, s.units, s.exams)) return <p>🔒 This unit is locked. Pass the previous checkpoint first. <Link to="/path">Back to path</Link></p>;
+  if (!u) return <div className="page"><p className="card">Unit not found. <Link to="/path">Back to path</Link></p></div>;
+  if (!isUnlocked(content, u, s.units, s.exams)) return <div className="page"><p className="card">🔒 <strong>{u.title}</strong> is locked. Pass the previous checkpoint first, or test out of the level with its milestone exam. <Link to="/path">Back to path</Link></p></div>;
   const idx = content.order.indexOf(u);
   const nextUnit = content.order[idx + 1];
   const progress = s.units[u.id];

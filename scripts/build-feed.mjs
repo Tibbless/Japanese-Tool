@@ -66,6 +66,8 @@ for (const f of fs.readdirSync(exDir).filter((f) => /^s\d+\.data\.js$/.test(f)).
     }
   }
 }
-fs.writeFileSync(path.join(data, 'feed.json'), JSON.stringify(rows));
+// the word keys are positions in vocab.json: record which list they belong to, so a mismatched pair is detected
+const check = `${vocab.length}:${vocab[0].id}:${vocab[vocab.length - 1].id}`;
+fs.writeFileSync(path.join(data, 'feed.json'), JSON.stringify({ check, rows }));
 fs.rmSync(bundled);
 console.log(`feed.json: ${rows.length} sentences, ${(fs.statSync(path.join(data, 'feed.json')).size / 1e6).toFixed(1)} MB`);

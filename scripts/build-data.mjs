@@ -173,16 +173,31 @@ for (const n of LEVELS) {
 }
 
 function matchCandidates(v) {
-  const forms = splitForms(v.w);
-  const readings = splitForms(v.r).flatMap((r) => (r.endsWith('する') && !v.w.endsWith('する') ? [r, r.slice(0, -2)] : [r]));
-  const out = [];
-  for (const rd of readings) {
-    for (const row of byReading.get(rd) ?? []) {
-      const ok = forms.some((f) => row.forms.includes(f) || (f === rd && (row.forms.length === 0 || !isKanjiChar(f[0]))));
-      if (ok && row.id) out.push(row);
+  const listForms = splitForms(v.w);
+  // 生意気な, コピーする: the dictionary lists the word without な/する
+  const forms = [...listForms, ...listForms.map((f) => f.replace(/(する|な)$/, '')).filter((f) => f && !listForms.includes(f))];
+  const readings = splitForms(v.r).flatMap((r) => [r, ...(r.endsWith('する') ? [r.slice(0, -2)] : []), ...(r.endsWith('な') && listForms.some((f) => f.endsWith('な')) ? [r.slice(0, -1)] : [])]);
+  const exact = (fs) => {
+    const out = [];
+    for (const rd of readings) for (const row of byReading.get(rd) ?? []) {
+      if (row.id && fs.some((f) => row.forms.includes(f) || (f === rd && (row.forms.length === 0 || !isKanjiChar(f[0]))))) out.push(row);
     }
+    return out;
+  };
+  // the list's own spelling first (愛する must match 愛する, not the noun 愛); without な/する only if that finds nothing
+  const strict = exact(listForms);
+  if (strict.length) return strict;
+  const bare = exact(forms);
+  if (bare.length) return bare;
+  // older or nonstandard okurigana (楽む → 楽しむ, 知合い → 知り合い): same reading, same kanji in the same order
+  const kanjiOf = (f) => [...f].filter(isKanjiChar).join('');
+  const loose = [];
+  for (const rd of readings) for (const row of byReading.get(rd) ?? []) {
+    if (row.id && forms.some((f) => kanjiOf(f) && row.forms.some((x) => kanjiOf(x) === kanjiOf(f)))) loose.push({ ...row, weak: 1 });
   }
-  return out;
+  if (loose.length) return loose;
+  // the list's spelling is wrong altogether (唯 for たった): any entry with the reading, if the meaning agrees (checked later)
+  return readings.flatMap((rd) => (byReading.get(rd) ?? []).filter((row) => row.id).map((row) => ({ ...row, weak: 2 })));
 }
 // A kana-written word (なる, いつ, その) matches every entry with that reading (成る, 生る, 五つ, 園…), so the
 // candidates are compared by meaning with the list's English, and entries usually written in kana are preferred.
@@ -225,6 +240,8 @@ function matchEntry(v) {
   let best = null, bestScore = Infinity;
   for (const row of rows) {
     const g = glossOf.get(row.id);
+    // a match on the reading alone needs the meaning to agree
+    if (row.weak === 2 && !(g && overlap(v.m, g.text) >= 0.5)) continue;
     let score = row.rank;
     if (g) {
       score -= overlap(v.m, g.text) * 200000;
@@ -241,6 +258,7 @@ const entryOf = new Map(); // entry id → [vocab]
 for (const v of vocab) {
   const m = matchEntry(v);
   v.f = m?.rank ?? 100000;
+  if (m?.weak === 2) v.wrongSpelling = true; // matched by reading and meaning only: the list's kanji is not a spelling of this word
   if (m) { matched++; if (!entryOf.has(m.id)) entryOf.set(m.id, []); entryOf.get(m.id).push(v); v.e = m.id; }
 }
 log(`vocab matched to JMdict: ${matched}/${vocab.length}`);
@@ -457,21 +475,43 @@ for (const v of vocab) {
     const usuallyKana = (senses[0].marks ?? []).includes('uk') && csvForms.some((f) => [...f].some(isKanjiChar)) && !/[～〜]/.test(v.w);
     const kanjiForms = ef.forms.filter((f) => !f.marks.includes('sK') && !/[0-9０-９]/.test(f.text));
     const listed = kanjiForms.find((f) => f.text === csvForms[0]);
-    const rareListed = listed && listed.marks.some((m) => ['rK', 'oK', 'iK'].includes(m));
+    const rareListed = listed && listed.marks.some((m) => ['rK', 'oK', 'iK', 'io'].includes(m)); // io: irregular okurigana (落る for 落ちる)
     let display = csvForms[0];
     if (usuallyKana) display = csvReadings[0];
+    // the entry has no kanji spelling at all: the list's kanji was a mistake (唯 for たった)
+    else if (!kanjiForms.length && csvForms.some((f) => [...f].some(isKanjiChar)) && !/[～〜]/.test(v.w)) display = csvReadings[0];
     else if (!/[～〜]/.test(v.w) && (rareListed || (!listed && kanjiForms.length && [...csvForms[0]].some(isKanjiChar)))) {
       // the list's spelling is rare/outdated or not a dictionary spelling at all: use the standard one
-      const first = kanjiForms.find((f) => !f.marks.some((m) => ['rK', 'oK', 'iK'].includes(m)));
+      const first = kanjiForms.find((f) => !f.marks.some((m) => ['rK', 'oK', 'iK', 'io'].includes(m)));
       if (first) display = first.text;
     }
-    const alts = [...new Set([...csvForms, ...kanjiForms.map((f) => f.text)])].filter((f) => f !== display && f !== csvReadings[0]);
+    // the list uses an older okurigana (終る, 曲る) where the dictionary's main spelling has the standard one (終わる, 曲がる):
+    // same kanji, more okurigana, nothing rare about it
+    if (display === csvForms[0] && listed && kanjiForms[0] && kanjiForms[0].text !== csvForms[0] && !/[～〜]/.test(v.w)) {
+      const kanjiOf = (f) => [...f].filter(isKanjiChar).join('');
+      const main = kanjiForms[0];
+      if (kanjiOf(main.text) === kanjiOf(csvForms[0]) && main.text.length > csvForms[0].length && !main.marks.length) display = main.text;
+    }
+    const alts = [...new Set([...(v.wrongSpelling ? [] : csvForms), ...kanjiForms.map((f) => f.text)])].filter((f) => f !== display && f !== csvReadings[0]);
     const tag = (t) => { const f = kanjiForms.find((x) => x.text === t); return f?.marks.includes('rK') ? `${t} (rare)` : f?.marks.includes('oK') ? `${t} (old)` : t; };
-    if (display !== csvForms[0]) { v.o = v.w; v.w = display; }
+    if (display !== csvForms[0]) {
+      if (!v.wrongSpelling) v.o = v.w;
+      // 生意気な → 生意気: the な (and the reading's な) belong to grammar, not to the word
+      if (csvForms[0].endsWith('な') && display === csvForms[0].slice(0, -1)) { v.r = splitForms(v.r).map((r) => r.replace(/な$/, '')).join('; '); v.u = v.u ?? 'な-adjective'; delete v.o; }
+      v.w = display;
+    }
     if (alts.length) d.af = alts.slice(0, 5).map(tag);
     if (usuallyKana) d.uk = 1;
     const altR = ef.readings.filter((r) => !csvReadings.includes(r.text) && toHira(r.text) !== toHira(csvReadings[0]) && !r.marks.some((m) => ['ok', 'sk', 'ik'].includes(m)) && (!r.only.length || r.only.some((o) => csvForms.includes(o) || o === display)));
-    if (altR.length) { d.ar = altR.slice(0, 4).map((r) => r.text); v.ar = d.ar; }
+    // おおまかな → おおまか: a な-adjective is listed without its な (it is grammar, not part of the word)
+    if (v.c === 'adj-na' && splitForms(v.w)[0].endsWith('な') && ef.readings.some((r) => r.text === splitForms(v.r)[0].replace(/な$/, ''))) {
+      v.w = splitForms(v.w).map((f) => f.replace(/な$/, '')).join('; ');
+      v.r = splitForms(v.r).map((r) => r.replace(/な$/, '')).join('; ');
+      v.u = v.u ?? 'な-adjective';
+    }
+    const own = new Set(splitForms(v.r).map(toHira));
+    const altR2 = altR.filter((r) => !own.has(toHira(r.text)));
+    if (altR2.length) { d.ar = altR2.slice(0, 4).map((r) => r.text); v.ar = d.ar; }
   }
   const ex = (v.e ? examples.get(v.e) ?? [] : []).filter(furiganaOk);
   if (ex.length) {
@@ -497,10 +537,10 @@ for (const v of vocab) {
   // the other item adds (掻く "to scratch" + かく (恥を〜) "to humiliate oneself")
   const kept = seenWord.get(key);
   if (!kept) { seenWord.set(key, v); continue; }
-  if (!(overlap(v.m, kept.m) > 0.5)) kept.m = `${kept.m}; ${v.m}${v.u ? ` ${v.u}` : ''}`;
+  if (Math.max(overlap(v.m, kept.m), overlap(kept.m, v.m)) <= 0.5) kept.m = `${kept.m}; ${v.m}${v.u?.startsWith('(') ? ` ${v.u}` : ''}`;
   dupes.add(v.id); moved[v.id] = kept.id; delete dict[v.l][v.id];
 }
-for (let i = vocab.length - 1; i >= 0; i--) { if (dupes.has(vocab[i].id)) vocab.splice(i, 1); else delete vocab[i].e; }
+for (let i = vocab.length - 1; i >= 0; i--) { if (dupes.has(vocab[i].id)) vocab.splice(i, 1); else { delete vocab[i].e; delete vocab[i].wrongSpelling; } }
 log('merged duplicate words:', dupes.size);
 log(`examples for ${withEx} words · ${rejected} sentences dropped for suspicious furigana · ${jukuji} whole-word readings`);
 

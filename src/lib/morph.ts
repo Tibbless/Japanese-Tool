@@ -209,10 +209,31 @@ export function analyze(raw: RawTok[], d: Dict): MWord[] {
         const godan = fromPotential(g.base);
         if (godan) { const e = lookup(d, godan, { stem: stem.slice(0, -1), pos: '動詞' }); if (e.length) { w.entries = e; w.base = godan; g.parts.unshift('potential (can ~)'); } }
       }
+      // おかけする, お待ちする, ご説明する: humble お/ご + verb stem + する
+      if (!w.entries.length && /^[おご御].+する$/.test(g.base)) {
+        const stem = g.base.slice(1, -2);
+        const godan: Record<string, string> = { い: 'う', き: 'く', ぎ: 'ぐ', し: 'す', ち: 'つ', に: 'ぬ', び: 'ぶ', み: 'む', り: 'る' };
+        for (const cand of [...(godan[stem.slice(-1)] ? [stem.slice(0, -1) + godan[stem.slice(-1)]] : []), stem + 'る', stem + 'する', stem]) {
+          const e = lookup(d, cand, {});
+          if (e.length) { w.entries = e; w.base = cand; g.parts.unshift('humble お〜する (I do it for you)'); break; }
+        }
+      }
       if (!w.entries.length) w.entries = lookup(d, text, { reading }); // set expressions (ほかならない)
     } else {
       w.entries = lookup(d, g.base, { reading: reading, pos: head[1] === '接尾' ? '接尾' : g.pos === '接頭詞' ? '接頭詞' : g.pos });
       if (!w.entries.length && g.prefix) w.entries = lookup(d, g.base.slice(g.prefix.length), { pos: '名詞' });
+      // お待ち, おかけ, お忙しい, お許し: IPADIC keeps the polite prefix as part of one word; look up the word behind it
+      if (!w.entries.length && /^[おご御][^ぁ-ゖ]?/.test(text) && text.length > 2) {
+        const rest = text.slice(1);
+        const godan: Record<string, string> = { い: 'う', き: 'く', ぎ: 'ぐ', し: 'す', ち: 'つ', に: 'ぬ', び: 'ぶ', み: 'む', り: 'る' };
+        const verbs = [...(godan[rest.slice(-1)] ? [rest.slice(0, -1) + godan[rest.slice(-1)]] : []), rest + 'る'];
+        for (const [cand, pos] of [...verbs.map((v) => [v, '動詞'] as const), [rest, undefined] as const]) {
+          const e = lookup(d, cand, { pos }).filter((x) => !pos || x.senses.some((s) => /^v|,v/.test(s.pos)));
+          if (e.length) { w.entries = e; w.base = cand; w.form = pos ? 'honorific / humble お〜 (お待ちください "please wait")' : 'polite prefix お/ご'; break; }
+        }
+      }
+      // 堂々たる, 確固たる: literary たる-adjectives are listed without たる
+      if (!w.entries.length && /たる$/.test(text)) { const e = lookup(d, text.slice(0, -2), {}); if (e.length) { w.entries = e; w.base = text.slice(0, -2); w.form = '〜たる: literary adjective before a noun'; } }
       if (!w.entries.length && text !== g.base) w.entries = lookup(d, text, { reading });
     }
     // describe the form

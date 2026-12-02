@@ -213,7 +213,9 @@ describe('full dictionary and feed', () => {
     c.check('jmdict');
   });
   it('feed sentences reference real words', () => {
-    const feed = readJson<[string, string, string, string, (number | string)[]][]>('public/data/feed.json');
+    const file = readJson<{ check: string; rows: [string, string, string, string, (number | string)[]][] }>('public/data/feed.json');
+    expect(file.check, 'feed built from the current word list').toBe(`${vocab.length}:${vocab[0].id}:${vocab[vocab.length - 1].id}`);
+    const feed = file.rows;
     const ids = new Set(jm.map((r) => r[0]));
     const c = collect();
     for (const [jp, en, , , keys] of feed) {

@@ -200,6 +200,79 @@ try {
   await click('button:has-text("Reset everything")');
   ok('Reset clears progress', /Progress reset/.test(await text()));
 
+  // ---- render sweep: every lesson, exam and a spread of units, dictionary entries, every passage/dialogue/task ----
+  const ids = await p.evaluate(async () => {
+    const vocab = await (await fetch('/data/vocab.json')).json();
+    const kanji = await (await fetch('/data/kanji.json')).json();
+    const units = await (await fetch('/data/units.json')).json();
+    return { words: vocab.filter((_, i) => i % 80 === 0).map((v) => v.w.split(/;\s*/)[0]), kanji: kanji.filter((_, i) => i % 44 === 0).map((k) => k.c), units: units.filter((_, i) => i % 12 === 0).map((u) => u.id) };
+  });
+  const errorsBefore = errors.length;
+  let empty = [];
+  const check = async (what) => { const t = await text(); if (t.length < 40 || /Page not found|not found\.|Something went wrong/i.test(t)) empty.push(what); };
+  await go('/guide');
+  const lessonLinks = await p.locator('a[href^="/guide/"]').evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute('href')))]);
+  for (const h of lessonLinks) { await go(h); await check(h); }
+  ok('Every Guide lesson renders', lessonLinks.length >= 39 && empty.length === 0, `${lessonLinks.length} lessons${empty.length ? `; empty: ${empty.join(', ')}` : ''}`);
+  empty = [];
+  for (const u of [...ids.units, 'exam-6', 'exam-5', 'exam-4', 'exam-3', 'exam-2', 'exam-1', 'kana-h1', 'kana-k7']) { await go(`/unit/${u}`); await check(u); }
+  ok('Units and level exams render (locked ones say so)', empty.length === 0, empty.join(', '));
+  empty = [];
+  await go('/dictionary');
+  for (const w of [...ids.words, ...ids.kanji]) {
+    await p.fill('.page input', w);
+    await p.waitForTimeout(250);
+    const row = p.locator('.dict-row').first();
+    if (await row.count()) { await row.click(); await p.waitForTimeout(250); }
+    if ((await text('.dict-detail')).length < 60) empty.push(w);
+  }
+  ok('Dictionary entries render with details', empty.length <= 2, `${ids.words.length + ids.kanji.length} entries${empty.length ? `; thin: ${empty.join(' ')}` : ''}`);
+  await go('/read');
+  const passages = await p.locator('.conv-row button.link').count();
+  for (let i = 0; i < passages; i++) { await go('/read'); await p.locator('.conv-row button.link').nth(i).click(); await p.waitForSelector('.interactive .tok', { timeout: 60000 }); }
+  await go('/converse');
+  const dialogues = await p.locator('.conv-row button.link').count();
+  for (let i = 0; i < dialogues; i++) { await go('/converse'); await p.locator('.conv-row button.link').nth(i).click(); await click('button:has-text("Role-play")'); await p.locator('button', { hasText: /^Play / }).last().click(); await p.waitForTimeout(150); }
+  await go('/compose');
+  const prompts = await p.locator('.conv-row button.link').count();
+  for (let i = 0; i < prompts; i++) { await go('/compose'); await p.locator('.conv-row button.link').nth(i).click(); await click('button:has-text("Show model answer")'); }
+  for (const l of [5, 4, 3, 2, 1]) { await go('/mock'); await click(`button:has-text("Start N${l}")`); await click('button:has-text("Begin")'); if (!(await p.locator('.mock-q .option').count())) empty.push(`mock N${l}`); }
+  ok('Every passage, dialogue, composition task and mock level opens', passages === 10 && dialogues === 12 && prompts === 10 && !empty.some((e) => e.startsWith('mock')), `${passages} passages, ${dialogues} dialogues, ${prompts} tasks`);
+  ok('The sweep raised no errors', errors.length === errorsBefore, errors.slice(errorsBefore, errorsBefore + 3).join(' | '));
+
+  // ---- every review-card type renders and can be answered ----
+  {
+    const now = Date.now();
+    // one card per item: the app shows only one card of an item per day (sibling burying)
+    const types = ['vocab:学校|がっこう:meaning', 'vocab:先生|せんせい:reading', 'vocab:食べる|たべる:listen', 'vocab:見る|みる:produce', 'vocab:起きる|おきる:conj', 'vocab:CONTEXT:context', 'kanji:日:meaning', 'kanji:月:write', 'kana:あ:read', 'kana:い:write', 'grammar:g5:は:cloze', 'grammar:g5:い-adjectives:cloze', 'word:zz9:meaning', 'word:zz8:reading'];
+    const card = (id) => ({ id, due: now - 3600e3, stability: 10, difficulty: 5, elapsed_days: 10, scheduled_days: 10, learning_steps: 0, reps: 3, lapses: 0, state: 2, last_review: now - 10 * 864e5, added: now - 30 * 864e5 });
+    const word = (id, w, r) => ({ id, w, r, m: 'to entrust', pos: 'v1', readings: [r], forms: [w], sentence: `{相手|あいて}に⟦${w}⟧。`, at: now });
+    const mined = { zz9: word('zz9', '委ねる', 'ゆだねる'), zz8: word('zz8', '託す', 'たくす') };
+    const ctxWord = await p.evaluate(async () => { const v = await (await fetch('/data/vocab.json')).json(); const d = await (await fetch('/data/dict-5.json')).json(); return v.find((x) => x.l === 5 && d[x.id]?.x?.some((e) => e[5] === x.w))?.id; });
+    types[types.indexOf('vocab:CONTEXT:context')] = `vocab:${ctxWord}:context`;
+    fs.writeFileSync('/tmp/e2e-cards.json', JSON.stringify({ state: { cards: Object.fromEntries(types.map((i) => [i, card(i)])), revlog: {}, mined } }));
+    await go('/settings');
+    await p.setInputFiles('input[type=file]', '/tmp/e2e-cards.json');
+    await p.waitForSelector('text=Backup restored');
+    await p.waitForTimeout(800);
+    await go('/study?mode=reviews');
+    const seen = new Set();
+    for (let i = 0; i < 30; i++) {
+      if (!(await p.locator('.review-card').count())) break;
+      seen.add(await text('.review-card .tag'));
+      if (await click('button:has-text("I don\'t remember")')) { await click('.grades button:nth-child(3)'); continue; }
+      const opt = p.locator('.review-card .option');
+      if (await opt.count()) await opt.first().click();
+      else if (await p.locator('.review-card input.answer').count()) { await p.locator('.review-card input.answer').fill('a'); await p.keyboard.press('Enter'); }
+      else await click('button:has-text("Show answer")');
+      await p.waitForTimeout(150);
+      await click('.grades button:nth-child(3)');
+      await p.waitForTimeout(200);
+    }
+    const tags = [...seen].map((t) => t.split(' ')[0]);
+    ok('Every review-card type renders and is answered', ['Vocab', 'Reading', 'Listening', 'Say', 'Conjugate', 'In', 'Kanji', 'Write', 'Kana', 'Grammar', 'Word'].every((t) => tags.includes(t)), [...seen].join(', '));
+  }
+
   // ---- offline ----
   await go('/'); await p.waitForTimeout(4000);
   await ctx.setOffline(true);

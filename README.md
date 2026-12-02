@@ -135,8 +135,9 @@ npm run e2e     # drives the built app in a real browser (needs Playwright with 
 - **Questions**: every checkpoint, level exam, mock JLPT and all 22 practice formats, generated hundreds of times for learners at three stages: exactly one right answer, no duplicate options, kanji-reading traps never a valid reading.
 - **Cards and scheduling**: every card type for every item, conjugation of every verb and adjective, wrong-answer explanations, a simulated learner over 120 days (measured retention stays near the target), load balancing, vacation, streak freezes, backups and data migrations.
 - **Reader**: inflection grouping, number readings, homograph choice, composition checks, and the example-sentence furigana check.
+- **Cross-checks against independent sources**: every conjugated form of every N5–N4 verb and adjective is fed back to the morphological analyser, which must recognise the same word; grammar examples and lesson Japanese must parse into real words; each kanji in a reading breakdown must use one of its KANJIDIC readings (with sound changes); kana romaji is checked with wanakana.
 
-`npm run e2e` uses the app as a learner would: the first lesson and learning session, a checkpoint, every practice mode, the reader with the analyser, the feed, role-play, composition feedback, speed reading and 4/3/2, a mock JLPT section, handwriting (tracing real stroke paths), reviews with wrong-answer explanations, backup and reset, offline use, and the phone layout.
+`npm run e2e` uses the app as a learner would: the first lesson and learning session, a checkpoint, every practice mode, the reader with the analyser, the feed, role-play, composition feedback, speed reading and 4/3/2, a mock JLPT section, handwriting (tracing real stroke paths), reviews with wrong-answer explanations, backup and reset, offline use, and the phone layout. It then renders every Guide lesson, the level exams and a spread of units, about 150 dictionary entries, every passage, dialogue, composition task and mock level, and every review-card type, failing on any page or console error.
 
 ## Project layout
 
@@ -168,6 +169,7 @@ src/pages/              one file per screen
 ```
 
 ## Data credits
+- Word list spellings: where the JLPT lists use an older or irregular spelling (落る, 楽む, 終る), the dictionary's standard one is shown (落ちる, 楽しむ, 終わる) and the list's is kept as an alternative; list annotations such as はい (かん) become usage notes
 - Words: [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) and kanji readings: [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project), the property of the Electronic Dictionary Research and Development Group, used under the Group's [licence](https://www.edrdg.org/edrdg/licence.html) (CC BY-SA 4.0)
 - Example sentences: [Tatoeba](https://tatoeba.org) (CC BY 2.0 FR), credited per sentence in the app, linked to words by EDRDG's JMdict_e_examp. Their furigana is machine-made, so the build checks it word by word against the morphological analyser: where the two disagree, the dictionary decides (手紙 てがみ, not てかみ; 行った いった, not おこなった), and a word it can't decide is shown without furigana rather than with a possibly wrong reading
 - JLPT lists: Jonathan Waller (CC BY), via [open-anki-jlpt-decks](https://github.com/jamsinclair/open-anki-jlpt-decks) and [kanji-data](https://github.com/davidluzgouveia/kanji-data) (MIT)

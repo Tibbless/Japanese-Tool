@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useContent, useLevel } from '../lib/progress';
 import { useStore } from '../lib/store';
+import { loadContent } from '../lib/data';
 import { useStrandTimer } from '../lib/activity';
 import { Ruby } from '../components/Ruby';
 import { PROMPTS } from '../data/compositions';
@@ -9,8 +10,14 @@ import { shuffle, sample } from '../lib/japanese';
 import { listen, recognitionAvailable } from '../lib/speech';
 
 type Row = [string, string, string, string, (number | string)[]];
+/** The feed's word keys index vocab.json; if the two files come from different builds, drop the list keys rather than mislabel words. */
+async function feedRows(f: { check: string; rows: Row[] }): Promise<Row[]> {
+  const v = [...(await loadContent()).vocab.values()];
+  if (f.check === `${v.length}:${v[0].id}:${v[v.length - 1].id}`) return f.rows;
+  return f.rows.map((r) => [r[0], r[1], r[2], r[3], r[4].map((k) => (typeof k === 'number' ? -1 : k))]);
+}
 let feedCache: Promise<Row[]> | null = null;
-const loadFeed = () => (feedCache ??= fetch(`${import.meta.env.BASE_URL}data/feed.json`).then((r) => r.json()));
+const loadFeed = () => (feedCache ??= fetch(`${import.meta.env.BASE_URL}data/feed.json`).then((r) => r.json()).then(feedRows));
 
 export default function Fluency() {
   useStrandTimer('fluency');

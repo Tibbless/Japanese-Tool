@@ -31,7 +31,7 @@ export const KANA_GROUPS: KanaGroup[] = [
     id: 'k7',
     script: 'katakana',
     title: 'Extended katakana (loanwords)',
-    chars: H('ファ:fa フィ:fi フェ:fe フォ:fo ティ:ti ディ:di トゥ:tu ドゥ:du ウィ:wi ウェ:we ウォ:wo ヴ:vu:bu シェ:she ジェ:je チェ:che'),
+    chars: H('ファ:fa フィ:fi フェ:fe フォ:fo ティ:ti:thi ディ:di:dhi トゥ:tu:twu ドゥ:du:dwu ウィ:wi ウェ:we ウォ:wo:who ヴ:vu:bu シェ:she ジェ:je チェ:che'),
   },
 ];
 
