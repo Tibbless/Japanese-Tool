@@ -225,7 +225,7 @@ function Heatmap({ days }: { days: Record<string, { xp: number; ms?: number }> }
   const total = Object.values(days).reduce((a, b) => a + (b.ms ?? 0), 0) / 3600000;
   return (
     <>
-      <div className="heatmap">{cells}</div>
+      <div className="heatmap-wrap"><div className="heatmap">{cells}</div></div>
       <p className="muted small">{total.toFixed(1)} hours studied in total</p>
     </>
   );

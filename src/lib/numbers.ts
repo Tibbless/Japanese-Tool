@@ -75,8 +75,21 @@ export function counterReadings(n: number, c: Counter): string[] {
   const last = n % 10;
   const tens = n - last;
   if (last === 0) {
-    const stem = Math.floor(n / 10) === 1 ? '' : DIGIT[Math.floor(n / 10)];
-    return arr(c.units[10]).map((r) => stem + r);
+    const t = Math.floor(n / 10) % 10;
+    // 20, 90, 1990: the tens digit + the reading of ten-and-counter (じゅうねん, じゅっぷん)
+    if (t > 0) return arr(c.units[10]).map((r) => (n >= 100 ? numberReading(n - 10 * t) : '') + (t === 1 ? '' : DIGIT[t]) + r);
+    // 100, 300, 2000: the counter after ひゃく doubles k/s/t/h sounds (ひゃっぽん, ひゃっかい); after ん, h becomes b (せんぼん)
+    const head = numberReading(n);
+    const base = (arr((c.compound ?? c.units)[2])[0] ?? '').replace(/^に/, ''); // 二本 にほん → ほん; 人 uses ににん, not ふたり
+    if (!base) return [];
+    const first = base[0];
+    if (/[ひびぴ]ゃく$/.test(head) && /[かきくけこさしすせそたちつてとはひふへほ]/.test(first)) {
+      const p: Record<string, string> = { は: 'ぱ', ひ: 'ぴ', ふ: 'ぷ', へ: 'ぺ', ほ: 'ぽ' };
+      return [head.slice(0, -1) + 'っ' + (p[first] ?? first) + base.slice(1)];
+    }
+    if (head.endsWith('ん') && /[はひふへほ]/.test(first)) return [head + ({ は: 'ば', ひ: 'び', ふ: 'ぶ', へ: 'べ', ほ: 'ぼ' } as Record<string, string>)[first] + base.slice(1)];
+    if (/[かきくけこさしすせそたちつてとはひふへほ]/.test(first) && !/([ひびぴ]ゃく|ん)$/.test(head)) return []; // unsure: better no reading than a wrong one
+    return [head + base];
   }
   const unit = (c.compound ?? c.units)[last];
   return cross([numberReading(tens)], arr(unit));
@@ -167,7 +180,7 @@ export function parseNumber(s: string): number | null {
  */
 export function numberPhraseReading(num: string, counter: string): string | null {
   const n = parseNumber(num);
-  if (n === null) return null;
+  if (n === null || n > 99999999) return null;
   if (!counter) return numberReading(n);
   if (counter === '日' && n >= 1 && n <= 31) return DATES[n];
   if (counter === '月' && n >= 1 && n <= 12) return MONTHS[n];
@@ -179,7 +192,7 @@ export function numberPhraseReading(num: string, counter: string): string | null
   if (counter === '年間') { const y = COUNTERS.find((x) => x.c === '年'); return y ? counterReadings(n, y)[0] + 'かん' : null; }
   if (counter === '円') return numberReading(n).replace(/よん$/, 'よ') + 'えん';
   const c = COUNTERS.find((x) => x.c === counter);
-  if (c) return counterReadings(n, c)[0];
+  if (c) return counterReadings(n, c)[0] ?? null;
   // counters with no sound changes
   const plain: Record<string, string> = { 万: 'まん', 億: 'おく', 度: 'ど', 番: 'ばん', 位: 'い', 号: 'ごう', 倍: 'ばい', 秒: 'びょう', 名: 'めい', 円: 'えん' };
   if (plain[counter]) return numberReading(n) + plain[counter];

@@ -5,10 +5,17 @@ import { cardId } from './srs';
 import { hasKanji } from './japanese';
 import { KANA_GROUPS } from '../data/kana';
 
+let migrated = false;
 export function useContent() {
   const [c, setC] = useState<Content | null>(null);
   const [err, setErr] = useState('');
-  useEffect(() => { loadContent().then(setC, (e) => setErr(String(e.message ?? e))); }, []);
+  useEffect(() => {
+    loadContent().then((c) => {
+      // once per session: cards of list items merged by a data update move to the item that replaced them
+      if (!migrated) { migrated = true; if (Object.keys(c.moved).length) useStore.getState().applyMoved(c.moved); }
+      setC(c);
+    }, (e) => setErr(String(e.message ?? e)));
+  }, []);
   return { content: c, error: err };
 }
 

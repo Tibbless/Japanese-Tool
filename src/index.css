@@ -49,7 +49,7 @@ mark { background: #ffe58a; color: #1f2328; border-radius: 4px; padding: 0 2px; 
 .page { max-width: 1000px; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
 @media (max-width: 760px) {
   .app { flex-direction: column; }
-  .sidebar { width: 100%; height: auto; position: fixed; bottom: 0; top: auto; z-index: 10; display: flex; overflow-x: auto; padding: .3rem; border-right: none; border-top: 1px solid var(--line); }
+  .sidebar { width: 100%; box-sizing: border-box; height: auto; position: fixed; bottom: 0; top: auto; z-index: 10; display: flex; overflow-x: auto; padding: .3rem; border-right: none; border-top: 1px solid var(--line); }
   .brand { display: none; }
   .nav-item { flex-direction: column; gap: 0; font-size: .68rem; padding: .3rem .5rem; position: relative; }
   .nav-icon { font-size: 1.2rem; }
@@ -95,6 +95,8 @@ pre { background: var(--bg); padding: .75rem; border-radius: 8px; overflow-x: au
 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 .dot.m-learning { background: #e11d48; } .dot.m-young { background: #3b82f6; } .dot.m-mature { background: #16a34a; } .dot.m-burned { background: #9333ea; }
 .heatmap { display: grid; grid-template-rows: repeat(7, 11px); grid-auto-flow: column; grid-auto-columns: 11px; gap: 3px; }
+.heatmap-wrap { max-width: 100%; overflow-x: auto; direction: rtl; } /* narrow screens scroll, starting at the newest weeks */
+.heatmap-wrap > .heatmap { direction: ltr; width: max-content; }
 .hm { border-radius: 2px; background: var(--line); }
 .hm-1 { background: #f9b4c0; } .hm-2 { background: #ef7a8f; } .hm-3 { background: #d6455d; } .hm-4 { background: #9b1c32; }
 

@@ -226,6 +226,16 @@ export function analyze(raw: RawTok[], d: Dict): MWord[] {
     return w;
   });
 
+  // standalone nouns IPADIC tends to misread (checked against hand-written furigana)
+  const NOUN_FIX: Record<string, [string, string]> = { 間: ['ま', 'あいだ'], 日本: ['にっぽん', 'にほん'], 日本人: ['にっぽんじん', 'にほんじん'], 日本語: ['にっぽんご', 'にほんご'], 事: ['ごと', 'こと'], 大勢: ['たいせい', 'おおぜい'], 下: ['か', 'した'], 一日中: ['いちにちちゅう', 'いちにちじゅう'], 出: ['しゅつ', 'で'], 夜中: ['やちゅう', 'よなか'], 朝型: ['ちょうがた', 'あさがた'] };
+  for (const w of words) { const f = NOUN_FIX[w.text]; if (f && w.reading === f[0] && w.kind === 'word') w.reading = f[1]; }
+  // 何 is なん before だ/です/で/の/と/に and counters (何ですか, 何の, 何人), なに elsewhere (何を, 何が, 何も); IPADIC often says なに
+  words.forEach((w, i) => {
+    if (w.text !== '何' || w.reading !== 'なに') return;
+    const next = words[i + 1];
+    if (next && (/^(だ|で|の|と|なの|なん)/.test(next.text) || next.kind === 'number' || next.pos === '名詞' && /^[時分日年月回人本枚個杯歳階週]/.test(next.text))) w.reading = 'なん';
+  });
+
   // 3. compound nouns that JMdict lists as one word (日本 + 語 → 日本語 when the analyser splits them)
   const out: MWord[] = [];
   for (let i = 0; i < words.length; i++) {

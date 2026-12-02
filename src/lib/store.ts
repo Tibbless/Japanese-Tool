@@ -83,6 +83,8 @@ interface StoreState {
   dropCard: (id: string) => void;
   /** Adds active time to a strand for today. */
   addStrandTime: (strand: Strand, ms: number) => void;
+  /** Moves review cards, history and notes of list items that a data update merged into another item. */
+  applyMoved: (moved: Record<string, string>) => number;
   logActivity: (k: keyof DayLog, n?: number) => void;
   setNote: (key: string, text: string) => void;
   markLesson: (id: string) => void;
@@ -277,6 +279,24 @@ export const useStore = create<StoreState>()(
         /** Removes a card that no longer applies (e.g. a reading card for a word now written in kana). */
         dropCard: (id) => { const cards = { ...get().cards }; delete cards[id]; set({ cards }); },
         logActivity: (k, n = 1) => set(dayWith({ [k]: n })),
+        applyMoved: (moved) => {
+          const { cards, revlog, notes } = get();
+          const re = /^vocab:(.+):([a-z]+)$/;
+          const target = (id: string) => { const m = id.match(re); return m && moved[m[1]] ? `vocab:${moved[m[1]]}:${m[2]}` : null; };
+          let n = 0;
+          const nc = { ...cards }, nr = { ...revlog }, nn = { ...notes };
+          for (const id of Object.keys(cards)) {
+            const to = target(id);
+            if (!to) continue;
+            n++;
+            if (!nc[to]) nc[to] = { ...cards[id], id: to };
+            delete nc[id];
+            if (revlog[id]) { nr[to] = [...(nr[to] ?? []), ...revlog[id]]; delete nr[id]; }
+          }
+          for (const k of Object.keys(notes)) { const m = k.match(/^vocab:(.+)$/); if (m && moved[m[1]]) { const to = `vocab:${moved[m[1]]}`; nn[to] = nn[to] ? `${nn[to]}\n${notes[k]}` : notes[k]; delete nn[k]; n++; } }
+          if (n) set({ cards: nc, revlog: nr, notes: nn });
+          return n;
+        },
         addStrandTime: (strand, ms) => {
           const key = todayKey();
           const day = { ...emptyDay(), ...get().days[key] };

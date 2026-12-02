@@ -33,6 +33,7 @@ interface View {
   strokeChar?: string;
   noteKey: string;
   context?: string; // sentence the word was met in (furigana markup, ⟦…⟧ marks the word)
+  rubyPrompt?: boolean; // the prompt is a sentence: show furigana (never on a word whose reading is being tested)
 }
 
 export function viewFor(c: Content, id: string, opts: { level: number; reps: number } = { level: 5, reps: 0 }): View | null {
@@ -77,15 +78,14 @@ export function viewFor(c: Content, id: string, opts: { level: number; reps: num
     if (mode === 'context') {
       const e = contextExample(c.dict.get(key)?.x, v.w);
       if (!e) return null;
-      const plain = stripFurigana(e[0]);
       return {
-        tag: 'In context', prompt: plain.replace(e[5], '＿＿'), promptSub: e[1], ask: 'Which word fills the blank? Type its reading',
+        tag: 'In context', prompt: e[0].replace(/\{([^|{}]+)\|[^{}]+\}/g, (m, base: string) => (base.includes(e[5]) || e[5].includes(base) ? base : m)).replace(e[5], '＿＿'), rubyPrompt: true, promptSub: e[1], ask: 'Which word fills the blank? Type its reading',
         typed: { accept: [...allReadings(v), ...splitForms(v.w)], input: 'kana' }, audio: spokenForm(e[0]), noteKey: `vocab:${key}`,
         answer: <><div className="ans-main jp"><Ruby text={e[0]} /></div><div>{v.w}【{v.r}】 {v.m}</div></>,
       };
     }
     if (mode === 'produce') return { tag: 'Say it in Japanese', prompt: v.m.split(/[,;]/).slice(0, 3).join(', '), ask: 'Type the Japanese (reading)', typed: { accept: [...allReadings(v), ...splitForms(v.w)], input: 'kana' }, answer: full, audio: reading, noteKey: `vocab:${key}` };
-    return { tag: 'Vocab', prompt: v.w, ask: 'Meaning?', answer: <><div className="ans-main">{v.m}</div>{v.r !== v.w && <div>{v.r}</div>}</>, audio: reading, noteKey: `vocab:${key}` };
+    return { tag: 'Vocab', prompt: v.w, promptSub: v.u, ask: 'Meaning?', answer: <><div className="ans-main">{v.m}</div>{v.r !== v.w && <div>{v.r}</div>}</>, audio: reading, noteKey: `vocab:${key}` };
   }
   if (kind === 'word') {
     // a word added from reading: reviewed with the sentence it came from
@@ -111,7 +111,7 @@ export function viewFor(c: Content, id: string, opts: { level: number; reps: num
     const kanaOnly = /^[ぁ-ゖァ-ヺー]+$/.test(t);
     const q = kanaOnly ? null : grammarQuestion(g, undefined, exIndex);
     return {
-      tag: 'Grammar', prompt: `${b}＿＿${a}`, promptSub: ex.en, ask: kanaOnly ? 'Type what goes in the blank' : 'What goes in the blank?', noteKey: `grammar:${key}`,
+      tag: 'Grammar', prompt: `${b}＿＿${a}`, rubyPrompt: true, promptSub: ex.en, ask: kanaOnly ? 'Type what goes in the blank' : 'What goes in the blank?', noteKey: `grammar:${key}`,
       ...(kanaOnly ? { typed: { accept: [t], input: 'kana' as const } } : q?.options && q.options.length > 1 ? { choice: { options: q.options, answer: q.answer! } } : {}),
       answer: <><div className="ans-main jp">{b}<mark>{t}</mark>{a}</div><div><strong>{g.pattern}</strong>: {g.meaning}</div><div className="small muted">{g.note}</div></>, audio: plainExample(ex.jp),
     };
@@ -208,7 +208,7 @@ export function ReviewCard({ content, id, onGraded, onSkip }: { content: Content
       <div className="quiz-head"><span className="tag">{view.tag}</span>{isLeech(rec) && <span className="tag leech">leech</span>}</div>
       <div className="prompt">
         {view.audioFirst ? <button className="big-audio" onClick={() => speak(view.audio!)}>🔊</button>
-          : <span className={view.prompt.length > 10 ? 'prompt-text long' : 'prompt-text'}>{view.prompt}</span>}
+          : <span className={stripFurigana(view.prompt).length > 10 ? 'prompt-text long' : 'prompt-text'}>{view.rubyPrompt ? <Ruby text={view.prompt} /> : view.prompt}</span>}
         {view.promptSub && <div className="muted">{view.promptSub}</div>}
         {view.context && <div className="jp context-line"><Marked text={view.context} /></div>}
       </div>

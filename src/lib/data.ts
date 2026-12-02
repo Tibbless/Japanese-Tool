@@ -13,6 +13,7 @@ export interface Vocab {
   id: string; w: string; r: string; m: string; l: number; f: number; c?: string;
   o?: string; // the JLPT list's spelling, when the usual spelling differs
   ar?: string[]; // other valid readings (JMdict)
+  u?: string; // usage note from the list ("interjection", "(～がはえる)")
 }
 /** Dictionary detail for a word (JMdict senses, Tatoeba examples, pitch accent, reading breakdown). */
 export interface Detail {
@@ -56,6 +57,8 @@ export interface Content {
   stages: Stage[];
   units: Map<string, Unit>;
   order: Unit[]; // the whole path, in order
+  moved: Record<string, string>; // old word ids → current ids (list items merged by a data rebuild)
+  furigana: Record<string, string>; // readings for the app's own text that has no furigana markup (see build-furigana.mjs)
 }
 
 export const LEVEL_NAMES: Record<number, string> = { 6: 'Foundations', 5: 'N5', 4: 'N4', 3: 'N3', 2: 'N2', 1: 'N1' };
@@ -90,6 +93,10 @@ async function build(): Promise<Content> {
     getJson<Vocab[]>('vocab.json'),
     getJson<RawUnit[]>('units.json'),
     ...[5, 4, 3, 2, 1].map((l) => getJson<Record<string, Detail>>(`dict-${l}.json`)),
+  ]);
+  const [moved, furigana] = await Promise.all([
+    getJson<Record<string, string>>('moved.json').catch(() => ({})),
+    getJson<Record<string, string>>('furigana.json').catch(() => ({})),
   ]);
   const kanji = new Map(kanjiList.map((k) => [k.c, k]));
   const vocab = new Map(vocabList.map((v) => [v.id, v]));
@@ -146,7 +153,7 @@ async function build(): Promise<Content> {
     stages.push({ level, name: LEVEL_NAMES[level], tagline: TAGLINES[level], units });
   }
   const order = stages.flatMap((s) => s.units);
-  loaded = { kanji, vocab, dict, byReading, withKanji, containing, phonetic, stages, units: new Map(order.map((u) => [u.id, u])), order };
+  loaded = { kanji, vocab, dict, byReading, withKanji, containing, phonetic, stages, units: new Map(order.map((u) => [u.id, u])), order, moved, furigana };
   return loaded;
 }
 

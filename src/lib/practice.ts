@@ -290,7 +290,8 @@ function transPartner(c: Ctx, v: Vocab) {
   const lead = v.w.match(/^[一-鿿]+/)?.[0];
   if (!t || !lead) return null;
   for (const o of c.content.withKanji.get(lead[0]) ?? []) {
-    if (o.id === v.id || !o.c?.startsWith('v') || !o.w.startsWith(lead) || !/^[ぁ-ゖ]+$/.test(o.w.slice(lead.length))) continue;
+    // a partner spelled the same (開く ひらく / 開く あく) can't be told apart in the options
+    if (o.id === v.id || splitForms(o.w)[0] === splitForms(v.w)[0] || !o.c?.startsWith('v') || !o.w.startsWith(lead) || !/^[ぁ-ゖ]+$/.test(o.w.slice(lead.length))) continue;
     const op = posOf(o);
     if (op.includes(t === 'vt' ? 'vi' : 'vt') && !op.includes(t)) return { o, t };
   }

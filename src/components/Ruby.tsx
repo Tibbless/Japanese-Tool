@@ -8,8 +8,18 @@ import { loadedContent } from '../lib/data';
  * Renders text with {漢字|かな} markup as ruby (furigana) text.
  * With smart furigana on, readings of words you already know well are left out (Satori Reader style).
  */
-export function Ruby({ text, force }: { text: string; force?: boolean }) {
+/** The same runs build-furigana.mjs precomputes: Japanese characters (and digits), outside any markup. */
+const RUN = /\{[^|{}]+\|[^{}]+\}|([ぁ-ゖァ-ヺー一-龯㐀-䶿々〆ヶ0-9０-９]+)/g;
+/** Adds furigana markup to unannotated Japanese runs the build analysed (grammar examples, lessons, sentences). */
+export function withFurigana(text: string): string {
+  const map = loadedContent()?.furigana;
+  if (!map || !/[一-龯㐀-䶿々]/.test(text)) return text;
+  return text.replace(RUN, (m, run?: string) => (run && map[run]) || m);
+}
+
+export function Ruby({ text: raw, force }: { text: string; force?: boolean }) {
   const show = useStore((s) => s.settings.showFurigana);
+  const text = show || force ? withFurigana(raw) : raw;
   const smart = useStore((s) => s.settings.smartFurigana);
   const cards = useStore((s) => s.cards);
   const mined = useStore((s) => s.mined);

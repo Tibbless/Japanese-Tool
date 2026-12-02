@@ -7,6 +7,8 @@ import { speak, stopSpeaking } from '../lib/speech';
 import { BUILTIN_READINGS, type Passage } from '../data/readings';
 import { cardId } from '../lib/srs';
 import { InteractiveText, useReaderTokens, useParserState, coverage, cardsFor } from '../components/Reader';
+import { lookupWord } from '../lib/parser';
+import { stripFurigana } from '../components/Ruby';
 import { useStrandTimer } from '../lib/activity';
 
 type Doc = Passage & { id: string; level: number };
@@ -62,6 +64,43 @@ export default function Reading() {
       </div>
     </div>
   );
+}
+
+/** Key words outside the study list: added from the full dictionary, with the sentence they appear in. */
+function MineButton({ word, reading, passage }: { word: string; reading: string; passage: string }) {
+  const mined = useStore((s) => s.mined);
+  const cards = useStore((s) => s.cards);
+  const mineWord = useStore((s) => s.mineWord);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const already = Object.values(mined).find((m) => m.forms.includes(word) || m.w === word);
+  if (already && cards[`word:${already.id}:meaning`]) return <span className="muted small">✓ in reviews</span>;
+  const add = async () => {
+    setBusy(true);
+    try {
+      const entries = await lookupWord(word, reading);
+      const e = entries.find((x) => x.readings.includes(reading)) ?? entries[0];
+      if (!e) { setErr('not in the dictionary'); return; }
+      // the sentence of the passage that contains the word, with the word marked
+      const sentence = passage.split(/(?<=。)/).find((x) => stripFurigana(x).includes(word));
+      mineWord(e, sentence ? markWordIn(sentence.trim(), word) : undefined, word);
+    } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
+  };
+  return <>{err ? <span className="muted small">{err}</span> : <button className="link small" disabled={busy} onClick={add}>{busy ? '…' : '+ review'}</button>}</>;
+}
+
+/** Marks a word (given in plain text) inside a furigana-marked sentence with ⟦…⟧, when its edges fall between segments. */
+function markWordIn(marked: string, word: string): string | undefined {
+  const parts = marked.match(/\{[^|{}]+\|[^{}]+\}|[^{}]/g) ?? [];
+  const plains = parts.map((p) => p.replace(/\{([^|{}]+)\|[^{}]+\}/, '$1'));
+  for (let i = 0; i < parts.length; i++) {
+    let acc = '';
+    for (let j = i; j < parts.length && acc.length < word.length; j++) {
+      acc += plains[j];
+      if (acc === word) return [...parts.slice(0, i), '⟦', ...parts.slice(i, j + 1), '⟧', ...parts.slice(j + 1)].join('');
+    }
+  }
+  return undefined;
 }
 
 function ReadingView({ doc, onBack }: { doc: Doc; onBack: () => void }) {
@@ -131,7 +170,8 @@ function ReadingView({ doc, onBack }: { doc: Doc; onBack: () => void }) {
           return (
             <div key={i} className="ex-row">
               <button className="icon-btn" onClick={() => speak(w.reading)}>🔊</button> <strong className="jp">{w.word}</strong> <span className="muted">【{w.reading}】</span> {w.meaning}{' '}
-              {id && <button className="link small" disabled={!!has} onClick={() => addCards(cardsFor(id, w.word))}>{has ? '✓ in reviews' : '+ review'}</button>}
+              {id ? <button className="link small" disabled={!!has} onClick={() => addCards(cardsFor(id, w.word))}>{has ? '✓ in reviews' : '+ review'}</button>
+                : <MineButton word={w.word} reading={w.reading} passage={doc.passage} />}
             </div>
           );
         })}

@@ -136,15 +136,39 @@ log('dictionary readings:', byReading.size);
 // ---------------- JLPT vocabulary, matched to dictionary entries ----------------
 const seen = new Set();
 const vocab = [];
+// list items that duplicate another item (old id → kept id); the app moves review cards along
+const moved = { 'こうよう もみじ|こうよう もみじ': '紅葉|もみじ', 'しかく しかくい|しかく しかくい': '四角い|しかくい' };
+const NOTE_NAMES = { かん: 'interjection' };
+/**
+ * The lists annotate entries inside the word itself: はい (かん), かび (～がはえる), パート (タイム), けっこん (する),
+ * 回る、回す. Keep the word clean (ids stay the same) and move annotations to a usage note.
+ */
+function cleanItem(e, r) {
+  const notes = [];
+  const fix = (x) => {
+    let out = x.replace(/&nbsp;/g, ' ').trim();
+    out = out.replace(/^([ァ-ヺー]+) \(([ァ-ヺー]+)\)$/, '$1; $1$2'); // パート (タイム) → パート; パートタイム
+    out = out.replace(/^([ぁ-ゖァ-ヺー]+) ([ぁ-ゖァ-ヺー]+)$/, '$1; $2'); // two spellings separated by a space
+    out = out.replace(/([～〜])\(([ぁ-ゖ]{1,2})\)\s*/g, '$1$2'); // ～(て) しまう → ～てしまう: the particle belongs to the expression
+    out = out.replace(/\s*\(([^)]*)\)\s*/g, (_, a) => { if (a !== 'する') notes.push(NOTE_NAMES[a] ?? `(${a})`); return ''; });
+    out = out.replace(/\s*[、,]\s*/g, '; ').replace(/(?<!;) +/g, '').trim();
+    return out;
+  };
+  let w = fix(e), rd = fix(r);
+  if (/[一-龯]/.test(rd) && !/[一-龯]/.test(w)) [w, rd] = [rd, w]; // いただく / 頂く given the wrong way round
+  return { w, r: rd, note: [...new Set(notes)].join(' ') || undefined };
+}
 for (const n of LEVELS) {
   const rows = parseCsv(await get(`n${n}.csv`)).slice(1);
   for (const [expression, reading, meaning] of rows) {
     if (!expression || !meaning) continue;
     const e = expression.trim(), r = (reading || expression).trim();
     const id = `${e}|${r}`;
-    if (seen.has(id)) continue;
+    if (seen.has(id) || moved[id]) continue;
     seen.add(id);
-    vocab.push({ id, w: e, r, m: meaning.trim(), l: n });
+    const c = cleanItem(e, r);
+    const m = meaning.replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').replace(/[,;]\s*$/, '').trim();
+    vocab.push({ id, w: c.w, r: c.r, m, l: n, ...(c.note ? { u: c.note } : {}) });
   }
 }
 
@@ -171,7 +195,8 @@ for (const f of fs.readdirSync(wordsDir).filter((f) => /^e\d+\.data\.js$/.test(f
     const key = String(parseInt(k36, 36));
     if (!need.has(key)) continue;
     const text = senses.map((x) => x.split('¦').slice(2).filter((g) => !/^[\ue001-\ue007]/.test(g)).join(' ')).join(' ');
-    glossOf.set(key, { text, uk: senses.some((x) => x.split('¦')[1]?.split(',').includes('uk')), kanjiForms: !!formsField });
+    const first = (senses[0] ?? '').split('¦').slice(2).filter((g) => !/^[\ue001-\ue007]/.test(g)).join(' ');
+    glossOf.set(key, { text, first, uk: senses.some((x) => x.split('¦')[1]?.split(',').includes('uk')), kanjiForms: !!formsField });
   }
 }
 const STOP = new Set(['the', 'and', 'for', 'one', 'something', 'someone', 'with', 'from', 'into', 'expression', 'honorific', 'humble', 'to', 'of', 'in', 'on', 'be', 'is', 'it', 'or', 'an', 'as', 'at', 'by', 'e.g', 'eg', 'lit']);
@@ -203,6 +228,7 @@ function matchEntry(v) {
     let score = row.rank;
     if (g) {
       score -= overlap(v.m, g.text) * 200000;
+      score -= overlap(v.m, g.first) * 60000; // prefer the entry whose main sense is the list's meaning (うち: 家 "home", not 内 "inside")
       if (kanaWord && (g.uk || !g.kanjiForms)) score -= 50000;
     }
     if (process.env.DEBUG_MATCH && v.w.includes(process.env.DEBUG_MATCH)) log('match', v.w, v.m.slice(0, 30), row.id, row.forms.join('|'), row.rank, g ? overlap(v.m, g.text).toFixed(2) : 'no gloss', g?.uk, Math.round(score));
@@ -387,7 +413,8 @@ function breakdown(v) {
     const last = merged[merged.length - 1];
     if (s[2] === 'n' && last?.[2] === 'n') { last[0] += s[0]; last[1] += s[1]; } else merged.push([...s]);
   }
-  return merged.map(([t, r, ty, c, b]) => (c ? [t, r, ty, c, b] : [t, r, ty]));
+  // a kana part reads as itself (ローマ字: ローマ, not ろーま)
+  return merged.map(([t, r, ty, c, b]) => (ty === 'n' ? [t, t, ty] : c ? [t, r, ty, c, b] : [t, r, ty]));
 }
 
 // ---------------- Furigana sanity check ----------------
@@ -453,7 +480,8 @@ for (const v of vocab) {
     d.x = pick.map((x) => [x.jp, x.en, x.tid, x.ja || '', x.ea || '', x.form || '']);
   }
   const acc = accents.get(`${splitForms(v.w)[0]}\t${toHira(splitForms(v.r)[0])}`) ?? accents.get(`${splitForms(v.r)[0]}\t${toHira(splitForms(v.r)[0])}`);
-  if (acc) d.a = acc;
+  // Kanjium sometimes labels accents by part of speech ("(名)0,3,(形動;副)1"); keep the positions, in order
+  if (acc) { const nums = [...new Set(acc.match(/\d+/g) ?? [])]; if (nums.length) d.a = nums.join(','); }
   const b = breakdown(v);
   if (b) { d.b = b; if (b[0][2] === 'j') jukuji++; }
   dict[v.l][v.id] = d;
@@ -465,7 +493,12 @@ const dupes = new Set();
 for (const v of vocab) {
   if (!v.e) continue;
   const key = `${v.e}|${v.w}|${v.r}`;
-  if (seenWord.has(key)) { dupes.add(v.id); delete dict[v.l][v.id]; } else seenWord.set(key, v);
+  // the same word with the same spelling would give two identical cards: merge, keeping any meaning
+  // the other item adds (掻く "to scratch" + かく (恥を〜) "to humiliate oneself")
+  const kept = seenWord.get(key);
+  if (!kept) { seenWord.set(key, v); continue; }
+  if (!(overlap(v.m, kept.m) > 0.5)) kept.m = `${kept.m}; ${v.m}${v.u ? ` ${v.u}` : ''}`;
+  dupes.add(v.id); moved[v.id] = kept.id; delete dict[v.l][v.id];
 }
 for (let i = vocab.length - 1; i >= 0; i--) { if (dupes.has(vocab[i].id)) vocab.splice(i, 1); else delete vocab[i].e; }
 log('merged duplicate words:', dupes.size);
@@ -597,6 +630,7 @@ log('kanji with look-alikes:', kanji.filter((k) => k.la).length);
 
 fs.writeFileSync(path.join(out, 'kanji.json'), JSON.stringify(kanji));
 fs.writeFileSync(path.join(out, 'vocab.json'), JSON.stringify(vocab));
+fs.writeFileSync(path.join(out, 'moved.json'), JSON.stringify(moved));
 fs.writeFileSync(path.join(out, 'units.json'), JSON.stringify(units));
 for (const n of LEVELS) fs.writeFileSync(path.join(out, `dict-${n}.json`), JSON.stringify(dict[n]));
 log(LEVELS.map((n) => `N${n}: ${kanji.filter((k) => k.l === n).length} kanji, ${vocab.filter((v) => v.l === n).length} words, ${units.filter((u) => u.level === n).length} units`).join('\n'));

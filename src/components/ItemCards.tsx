@@ -61,6 +61,7 @@ export function VocabCard({ v, content }: { v: Vocab; content: Content }) {
         <div className="big-word">{v.w}</div>
         {v.r !== v.w && <div className="item-sub">{v.r}</div>}
         <div className="item-meaning">{v.m}</div>
+        {v.u && <div className="muted small">Note: <span className="jp">{v.u}</span></div>}
         <div className="row"><SpeakButton text={reading} label="Listen" /> <span className="tag">N{v.l}</span></div>
       </div>
       <WordInsights v={v} content={content} />

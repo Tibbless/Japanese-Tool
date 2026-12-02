@@ -122,10 +122,26 @@ Before this round of changes we looked at what the best-regarded Japanese and SR
 | Duolingo | Streak freezes that protect a habit after one missed day | Streak freezes |
 | Skritter / Renshuu / MaruMori | Look-alike kanji drills; JLPT-style mock tests | Look-alike practice, Mock JLPT |
 
+## Testing
+
+```
+npm test        # unit and data tests (vitest): about 10 s
+npm run e2e     # drives the built app in a real browser (needs Playwright with Chromium)
+```
+
+`npm test` checks the data and the logic, not just that the code runs:
+- **Data**: every word, kanji and unit (ids, levels, kana-only readings, conjugation classes that match the word endings, reading breakdowns that add up, valid pitch positions, every one of the 23,701 stroke paths), the full dictionary and the sentence feed; known homophone traps (いつ, その, なる…) must match the right dictionary entry.
+- **Curriculum**: grammar points, lessons, passages, dialogues and compositions; every hand-written furigana reading is compared with the morphological analyser, with the analyser's known misreadings listed explicitly; model compositions must fit their own length and grammar targets.
+- **Questions**: every checkpoint, level exam, mock JLPT and all 22 practice formats, generated hundreds of times for learners at three stages: exactly one right answer, no duplicate options, kanji-reading traps never a valid reading.
+- **Cards and scheduling**: every card type for every item, conjugation of every verb and adjective, wrong-answer explanations, a simulated learner over 120 days (measured retention stays near the target), load balancing, vacation, streak freezes, backups and data migrations.
+- **Reader**: inflection grouping, number readings, homograph choice, composition checks, and the example-sentence furigana check.
+
+`npm run e2e` uses the app as a learner would: the first lesson and learning session, a checkpoint, every practice mode, the reader with the analyser, the feed, role-play, composition feedback, speed reading and 4/3/2, a mock JLPT section, handwriting (tracing real stroke paths), reviews with wrong-answer explanations, backup and reset, offline use, and the phone layout.
+
 ## Project layout
 
 ```
-scripts/build-data.mjs  regenerates public/data from the open datasets (npm run data runs all three build scripts)
+scripts/build-data.mjs  regenerates public/data from the open datasets (npm run data runs all four build scripts)
 public/data/            kanji, vocabulary, dictionary detail, units, stroke data (generated, committed)
 src/data/grammar/       grammar points by level
 src/data/lessons/       Guide lessons by level
@@ -142,6 +158,8 @@ src/workers/parser.worker.ts  Lindera/IPADIC analyser and the full JMdict, off t
 src/lib/reader.ts       reader tokens, smart furigana, coverage; instant word-list tokenizer used while the parser loads
 scripts/build-jmdict.mjs   builds public/data/jmdict.json (all of JMdict, compact)
 scripts/build-feed.mjs     builds public/data/feed.json (example sentences with the words in each, for the feed)
+scripts/build-furigana.mjs checks example-sentence furigana and precomputes readings for unannotated app text
+tests/                     npm test (vitest) and tests/e2e/run.mjs (npm run e2e)
 src/data/dialogues.ts      model conversations; src/data/compositions.ts  writing tasks with model answers
 src/lib/composition.ts     composition checks; src/lib/activity.ts  active time per strand
 src/lib/feedback.ts     explanations for wrong answers
@@ -151,7 +169,7 @@ src/pages/              one file per screen
 
 ## Data credits
 - Words: [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) and kanji readings: [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project), the property of the Electronic Dictionary Research and Development Group, used under the Group's [licence](https://www.edrdg.org/edrdg/licence.html) (CC BY-SA 4.0)
-- Example sentences: [Tatoeba](https://tatoeba.org) (CC BY 2.0 FR), credited per sentence in the app, linked to words by EDRDG's JMdict_e_examp. Their furigana is machine-generated; the build corrects systematic errors (e.g. 彼 read as あれ) and drops sentences whose furigana doesn't match any known reading
+- Example sentences: [Tatoeba](https://tatoeba.org) (CC BY 2.0 FR), credited per sentence in the app, linked to words by EDRDG's JMdict_e_examp. Their furigana is machine-made, so the build checks it word by word against the morphological analyser: where the two disagree, the dictionary decides (手紙 てがみ, not てかみ; 行った いった, not おこなった), and a word it can't decide is shown without furigana rather than with a possibly wrong reading
 - JLPT lists: Jonathan Waller (CC BY), via [open-anki-jlpt-decks](https://github.com/jamsinclair/open-anki-jlpt-decks) and [kanji-data](https://github.com/davidluzgouveia/kanji-data) (MIT)
 - Stroke order and kanji components: [KanjiVG](https://kanjivg.tagaini.net) by Ulrich Apel (CC BY-SA 3.0)
 - Pitch accent: [Kanjium](https://github.com/mifunetoshiro/kanjium) (CC BY-SA 4.0); look-alike kanji: Lars Yencken's kanji confusion datasets (CC BY 3.0)

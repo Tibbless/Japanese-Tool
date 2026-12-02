@@ -25,6 +25,16 @@ export interface Question {
   skill: 'kana' | 'vocab' | 'kanji' | 'grammar' | 'listening';
 }
 
+/**
+ * Up to n random items that pass a check. Distractors need only a few candidates: checking a whole level's
+ * 2,000+ words for meaning overlap on every question made a checkpoint take a quarter of a second to build.
+ */
+function somePassing<T>(pool: T[], ok: (x: T) => boolean, n = 24): T[] {
+  const out: T[] = [];
+  const idx = shuffle(pool.map((_, i) => i));
+  for (const i of idx) { if (ok(pool[i])) out.push(pool[i]); if (out.length >= n) break; }
+  return out;
+}
 const meaningOf = (v: Vocab) => v.m.split(/[,;]/).slice(0, 3).join(', ');
 const distinct = (correct: string, pool: string[], n = 3) => sample([...new Set(pool.filter((p) => p && p !== correct))], n);
 const choice = (correct: string, wrong: string[]) => {
@@ -52,7 +62,7 @@ export function vocabQuestions(v: Vocab, pool: Vocab[]): Question[] {
   const form = splitForms(v.w)[0];
   const reading = splitForms(v.r)[0];
   // never offer a wrong answer that also fits (synonyms, same word in another spelling)
-  const others = pool.filter((p) => p.id !== v.id && !meaningsOverlap(p.m, v.m) && splitForms(p.w)[0] !== form);
+  const others = somePassing(pool, (p) => p.id !== v.id && !meaningsOverlap(p.m, v.m) && splitForms(p.w)[0] !== form);
   const reveal = `${form}${form !== reading ? `【${reading}】` : ''}: ${m}`;
   {
     const { options, answer } = choice(m, distinct(m, others.map(meaningOf)));
@@ -73,7 +83,7 @@ export function vocabQuestions(v: Vocab, pool: Vocab[]): Question[] {
 }
 
 export function kanjiQuestions(k: Kanji, pool: Kanji[]): Question[] {
-  const others = pool.filter((p) => p.c !== k.c && !meaningsOverlap(p.m, k.m));
+  const others = somePassing(pool, (p) => p.c !== k.c && !meaningsOverlap(p.m, k.m));
   const m = k.m.slice(0, 2).join(', ');
   const reveal = `${k.c}: ${k.m.slice(0, 3).join(', ')} · ${[...k.on, ...k.kun].slice(0, 4).join('、')}`;
   const qs: Question[] = [];
@@ -104,7 +114,7 @@ export function grammarQuestion(g: GrammarPoint, pool: GrammarPoint[] = GRAMMAR,
   const wrong = forms.length >= 3 ? forms : distinct(target, near.flatMap((p) => p.examples.map((e) => clozeParts(e.jp)[1])).filter((t) => t !== target));
   const { options, answer } = choice(target, wrong);
   return {
-    id: `g:${g.id}`, instruction: 'Fill in the blank', main: `${before}＿＿${after}`, sub: ex.en, kind: 'choice', options, answer,
+    id: `g:${g.id}`, instruction: 'Fill in the blank', main: `${before}＿＿${after}`, ruby: `${before}⟦＿＿⟧${after}`, sub: ex.en, kind: 'choice', options, answer,
     reveal: `${g.pattern}: ${g.meaning}`, card: `grammar:${g.id}:cloze`, skill: 'grammar',
   };
 }
@@ -167,7 +177,7 @@ export function produceQuestion(v: Vocab): Question {
 
 /** Reverse kanji recognition: meaning → pick the kanji. */
 export function kanjiFromMeaning(k: Kanji, pool: Kanji[]): Question {
-  const others = pool.filter((p) => p.c !== k.c && !meaningsOverlap(p.m, k.m));
+  const others = somePassing(pool, (p) => p.c !== k.c && !meaningsOverlap(p.m, k.m));
   const { options, answer } = choice(k.c, distinct(k.c, others.map((o) => o.c)));
   return { id: `kc:${k.c}`, instruction: 'Which kanji means…', main: k.m.slice(0, 3).join(', '), kind: 'choice', options, answer, reveal: `${k.c}: ${k.m.slice(0, 3).join(', ')}`, skill: 'kanji' };
 }

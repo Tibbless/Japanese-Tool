@@ -93,7 +93,7 @@ export function buildLexicon(c: Content): Lexicon {
     const rs = splitForms(v.r).map((r) => r.replace(/[～〜]/g, ''));
     ws.forEach((w, i) => put(w, { v, reading: rs[i] ?? rs[0] }));
     if (v.o) for (const o of splitForms(v.o)) put(o, { v, reading: rs[0], alt: true });
-    for (const af of c.dict.get(v.id)?.af ?? []) put(af, { v, reading: rs[0], alt: true });
+    for (const af of c.dict.get(v.id)?.af ?? []) put(af.replace(/ \((rare|old)\)$/, ''), { v, reading: rs[0], alt: true });
     // a word written in kanji can also turn up in kana; only longer readings, to avoid false matches
     if (ws.some(hasKanji)) for (const r of rs) if (r.length >= 3) put(r, { v, reading: r, alt: true });
     if (v.c && CONJ.test(v.c)) for (const w of new Set([...ws, ...rs])) {
@@ -152,7 +152,16 @@ function inflections(lex: Lexicon, v: Vocab): Infl[] {
 
 /** Furigana for a token from its reading: ruby over the kanji part, kana prefix/suffix left bare. */
 export function rubyFor(text: string, reading?: string): { base: string; ruby?: string }[] {
-  if (!reading || !hasKanji(text)) return [{ base: text }];
+  if (!reading || !hasKanji(text) || !/^[ぁ-ゖァ-ヺー]+$/.test(reading)) return [{ base: text }];
+  // split into kanji and kana groups and anchor on the kana: 食べ終わって + たべおわって → 食|た べ 終|お わって
+  // (digits belong with their kanji: 2日 ふつか is one reading)
+  const groups = text.match(/[一-龯㐀-䶿々〆ヶ0-9０-９]+|[^一-龯㐀-䶿々〆ヶ0-9０-９]+/g) ?? [text];
+  const kanjiGroup = (g: string) => /[一-龯㐀-䶿々〆ヶ0-9０-９]/.test(g);
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`^${groups.map((g) => (kanjiGroup(g) ? '(.+?)' : `(${esc(toHiragana(g, { passRomaji: true }))})`)).join('')}$`);
+  const m = groups.every((g) => !kanjiGroup(g) || hasKanji(g)) ? toHiragana(reading, { passRomaji: true }).match(re) : null;
+  if (m) return groups.map((g, i) => (kanjiGroup(g) ? { base: g, ruby: m[i + 1] } : { base: g }));
+  // no clean alignment: one reading over the whole kanji part
   const h = toHiragana(text);
   let a = 0, b = 0;
   while (a < text.length && a < reading.length && !hasKanji(text[a]) && h[a] === reading[a]) a++;
