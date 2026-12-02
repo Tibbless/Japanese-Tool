@@ -4,11 +4,9 @@ import { splitForms } from '../lib/data';
 import type { GrammarPoint } from '../data/grammar';
 import { clozeParts, plainExample } from '../data/grammar';
 import type { KanaChar } from '../data/kana';
-import { SpeakButton, Ruby, Prose } from './Ruby';
+import { SpeakButton } from './Ruby';
 import { StrokeOrder } from './Strokes';
-import { ai, useAiStatus, type ExplainResponse } from '../lib/ai';
 import { useStore } from '../lib/store';
-import { useLevel } from '../lib/progress';
 
 export function KanaCard({ k }: { k: KanaChar }) {
   return (
@@ -37,6 +35,7 @@ export function KanjiCard({ k, content }: { k: Kanji; content: Content }) {
           <table className="readings"><tbody>
             <tr><th>On'yomi</th><td>{k.on.join('、') || '-'}</td></tr>
             <tr><th>Kun'yomi</th><td>{k.kun.join('、') || '-'}</td></tr>
+            {k.p?.length > 0 && <tr><th>Parts</th><td className="parts">{k.p.join(' + ')}</td></tr>}
             <tr><th>Strokes</th><td>{k.s} · JLPT N{k.l}</td></tr>
           </tbody></table>
         </div>
@@ -49,7 +48,6 @@ export function KanjiCard({ k, content }: { k: Kanji; content: Content }) {
           ))}
         </div>
       )}
-      <Explain kind="kanji" item={`${k.c} (${k.m.slice(0, 2).join(', ')})`} noteKey={`kanji:${k.c}`} />
       <NoteBox itemKey={`kanji:${k.c}`} />
     </div>
   );
@@ -65,7 +63,6 @@ export function VocabCard({ v }: { v: Vocab }) {
         <div className="item-meaning">{v.m}</div>
         <div className="row"><SpeakButton text={reading} label="Listen" /> <span className="tag">N{v.l}</span></div>
       </div>
-      <Explain kind="vocab" item={`${v.w}【${v.r}】 (${v.m})`} noteKey={`vocab:${v.id}`} />
       <NoteBox itemKey={`vocab:${v.id}`} />
     </div>
   );
@@ -86,53 +83,12 @@ export function GrammarCard({ g }: { g: GrammarPoint }) {
         </div>
         <span className="tag">N{g.level}</span>
       </div>
-      <Explain kind="grammar" item={`${g.pattern} (${g.meaning})`} noteKey={`grammar:${g.id}`} />
       <NoteBox itemKey={`grammar:${g.id}`} />
     </div>
   );
 }
 
-/** "Explain with AI": deeper explanation, mnemonic, and fresh example sentences. */
-export function Explain({ kind, item, noteKey }: { kind: string; item: string; noteKey?: string }) {
-  const status = useAiStatus();
-  const level = useLevel();
-  const [res, setRes] = useState<ExplainResponse | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const [q, setQ] = useState('');
-  const setNote = useStore((s) => s.setNote);
-  if (status && !status.ai) return null;
-  const run = async () => {
-    setBusy(true); setErr('');
-    try { setRes(await ai.explain({ kind, item, level, question: q || undefined })); } catch (e) { setErr((e as Error).message); }
-    setBusy(false);
-  };
-  return (
-    <div className="explain">
-      {!res && (
-        <div className="row">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask a question about this (optional)" onKeyDown={(e) => e.key === 'Enter' && run()} />
-          <button onClick={run} disabled={busy}>{busy ? 'Thinking…' : '✨ Explain more'}</button>
-        </div>
-      )}
-      {err && <p className="error">{err}</p>}
-      {res && (
-        <div className="ai-box">
-          <Prose text={res.explanation} />
-          {res.mnemonic && (
-            <p className="mnemonic">💡 {res.mnemonic} <button className="link" onClick={() => setNote(noteKey ?? `${kind}:${item}`, res.mnemonic)}>save</button></p>
-          )}
-          {res.examples.map((ex, i) => (
-            <div key={i} className="ex-row"><SpeakButton text={ex.jp} /> <span className="jp"><Ruby text={ex.jp} /></span><div className="muted">{ex.en}</div></div>
-          ))}
-          <button className="link" onClick={() => setRes(null)}>Ask something else</button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function NoteBox({ itemKey }: { itemKey: string }) {
+export function NoteBox({ itemKey }: { itemKey: string }) {
   const note = useStore((s) => s.notes[itemKey] ?? '');
   const setNote = useStore((s) => s.setNote);
   const [open, setOpen] = useState(!!note);

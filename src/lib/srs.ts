@@ -1,11 +1,17 @@
-// Spaced repetition built on FSRS (ts-fsrs). Cards are stored with numeric timestamps.
-import { fsrs, generatorParameters, createEmptyCard, Rating, State, type Card, type Grade } from 'ts-fsrs';
+// Spaced repetition built on FSRS (ts-fsrs), the model modern Anki uses.
+// Cards are stored with numeric timestamps.
+import { fsrs, generatorParameters, createEmptyCard, Rating, State, type Card, type Grade, type FSRS } from 'ts-fsrs';
 
 export { Rating, State };
 export type { Grade };
 
 export type CardKind = 'kana' | 'kanji' | 'vocab' | 'grammar';
-export type CardMode = 'read' | 'meaning' | 'reading' | 'cloze';
+/**
+ * read/meaning/reading/cloze: introduced when an item is learned.
+ * listen/produce/write: harder "follow-up" cards unlocked once the easier card is stable
+ * (progressive difficulty: recognition first, then listening, recall-from-English and handwriting).
+ */
+export type CardMode = 'read' | 'meaning' | 'reading' | 'cloze' | 'listen' | 'produce' | 'write';
 
 export interface CardRec {
   id: string; // `${kind}:${key}:${mode}`
@@ -22,7 +28,12 @@ export interface CardRec {
   added: number;
 }
 
-const scheduler = fsrs(generatorParameters({ request_retention: 0.9, maximum_interval: 3650, enable_fuzz: true }));
+const schedulers = new Map<number, FSRS>();
+function scheduler(retention: number) {
+  const r = Math.round(Math.min(0.97, Math.max(0.7, retention)) * 100) / 100;
+  if (!schedulers.has(r)) schedulers.set(r, fsrs(generatorParameters({ request_retention: r, maximum_interval: 3650, enable_fuzz: true })));
+  return schedulers.get(r)!;
+}
 
 export const cardId = (kind: CardKind, key: string, mode: CardMode) => `${kind}:${key}:${mode}`;
 export function parseCardId(id: string) {
@@ -30,52 +41,43 @@ export function parseCardId(id: string) {
   const last = id.lastIndexOf(':');
   return { kind: id.slice(0, first) as CardKind, key: id.slice(first + 1, last), mode: id.slice(last + 1) as CardMode };
 }
+/** "kind:key": cards of the same item are siblings. */
+export const itemOf = (id: string) => id.slice(0, id.lastIndexOf(':'));
 
 export function newCard(id: string, now = Date.now()): CardRec {
-  const c = createEmptyCard(new Date(now));
-  return toRec(id, c, now);
+  return toRec(id, createEmptyCard(new Date(now)), now);
 }
 
 function toRec(id: string, c: Card, added: number): CardRec {
   return {
-    id,
-    due: c.due.getTime(),
-    stability: c.stability,
-    difficulty: c.difficulty,
-    elapsed_days: c.elapsed_days,
-    scheduled_days: c.scheduled_days,
-    learning_steps: c.learning_steps,
-    reps: c.reps,
-    lapses: c.lapses,
-    state: c.state,
-    last_review: c.last_review?.getTime(),
-    added,
+    id, due: c.due.getTime(), stability: c.stability, difficulty: c.difficulty, elapsed_days: c.elapsed_days,
+    scheduled_days: c.scheduled_days, learning_steps: c.learning_steps, reps: c.reps, lapses: c.lapses,
+    state: c.state, last_review: c.last_review?.getTime(), added,
   };
 }
 
 function fromRec(r: CardRec): Card {
   return {
-    due: new Date(r.due),
-    stability: r.stability,
-    difficulty: r.difficulty,
-    elapsed_days: r.elapsed_days,
-    scheduled_days: r.scheduled_days,
-    learning_steps: r.learning_steps,
-    reps: r.reps,
-    lapses: r.lapses,
-    state: r.state,
-    last_review: r.last_review ? new Date(r.last_review) : undefined,
+    due: new Date(r.due), stability: r.stability, difficulty: r.difficulty, elapsed_days: r.elapsed_days,
+    scheduled_days: r.scheduled_days, learning_steps: r.learning_steps, reps: r.reps, lapses: r.lapses,
+    state: r.state, last_review: r.last_review ? new Date(r.last_review) : undefined,
   };
 }
 
-export function review(rec: CardRec, grade: Grade, now = Date.now()): CardRec {
-  const { card } = scheduler.next(fromRec(rec), new Date(now), grade);
+export function review(rec: CardRec, grade: Grade, retention: number, now = Date.now()): CardRec {
+  const { card } = scheduler(retention).next(fromRec(rec), new Date(now), grade);
   return toRec(rec.id, card, rec.added);
 }
 
+/** Probability (0..1) the learner can still recall this card right now. */
+export function retrievability(rec: CardRec, now = Date.now()): number {
+  if (rec.state === State.New) return 0;
+  return scheduler(0.9).get_retrievability(fromRec(rec), new Date(now), false);
+}
+
 /** Human-readable next interval for each grade (shown on the rating buttons). */
-export function previewIntervals(rec: CardRec, now = Date.now()): Record<Grade, string> {
-  const p = scheduler.repeat(fromRec(rec), new Date(now));
+export function previewIntervals(rec: CardRec, retention: number, now = Date.now()): Record<Grade, string> {
+  const p = scheduler(retention).repeat(fromRec(rec), new Date(now));
   const fmt = (d: Date) => formatInterval(d.getTime() - now);
   return {
     [Rating.Again]: fmt(p[Rating.Again].card.due),
@@ -96,12 +98,15 @@ export function formatInterval(ms: number) {
   return `${(d / 365).toFixed(1)}y`;
 }
 
-/** Mastery buckets used for stats: new/learning → apprentice → guru → master → burned */
+/** Mastery buckets used for stats. */
 export function masteryOf(r: CardRec): 'learning' | 'young' | 'mature' | 'burned' {
-  if (r.state === State.Learning || r.state === State.Relearning || r.state === State.New) return 'learning';
+  if (r.state !== State.Review) return 'learning';
   if (r.stability < 21) return 'young';
   if (r.stability < 180) return 'mature';
   return 'burned';
 }
 
 export const isLeech = (r: CardRec) => r.lapses >= 5;
+
+/** Days until a card in review state is next due, used for the workload forecast. */
+export const dueInDays = (r: CardRec, now = Date.now()) => Math.max(0, Math.floor((r.due - now) / 86400000));

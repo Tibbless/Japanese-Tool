@@ -1,73 +1,43 @@
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { ai, useAiStatus, type ReadingResponse } from '../lib/ai';
-import { useContent, useLevel } from '../lib/progress';
+import { useContent } from '../lib/progress';
 import { useStore } from '../lib/store';
 import { LEVEL_NAMES } from '../lib/data';
 import { Ruby, spokenForm } from '../components/Ruby';
 import { speak, stopSpeaking } from '../lib/speech';
-import { BUILTIN_READINGS } from '../data/readings';
+import { BUILTIN_READINGS, type Passage } from '../data/readings';
 import { cardId } from '../lib/srs';
 import { hasKanji } from '../lib/japanese';
 
-const KINDS = ['short story', 'diary entry', 'email or letter', 'news article', 'opinion essay', 'notice or advertisement', 'dialogue'];
+type Doc = Passage & { id: string; level: number };
 
 export default function Reading() {
-  const status = useAiStatus();
-  const myLevel = useLevel();
-  const [params] = useSearchParams();
-  const [level, setLevel] = useState(Number(params.get('level')) || Math.min(5, myLevel));
-  const [topic, setTopic] = useState('');
-  const [kind, setKind] = useState(KINDS[0]);
-  const [doc, setDoc] = useState<(ReadingResponse & { id: string; level: number }) | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
+  const [doc, setDoc] = useState<Doc | null>(null);
   const history = useStore((s) => s.readings);
-
-  const generate = async () => {
-    setBusy(true); setErr('');
-    try {
-      const r = await ai.reading({ level, topic, kind });
-      setDoc({ ...r, id: crypto.randomUUID(), level });
-    } catch (e) { setErr((e as Error).message); }
-    setBusy(false);
-  };
-
   if (doc) return <ReadingView doc={doc} onBack={() => { stopSpeaking(); setDoc(null); }} />;
-
   return (
     <div className="page">
       <h1>📖 Graded reading</h1>
-      <p className="muted">Read passages written for your level, with furigana, audio, vocabulary and comprehension questions.</p>
+      <p className="muted">
+        Read for meaning first without the translation, then answer the questions. Turn furigana off once a passage feels easy:
+        working out readings yourself is a harder but more effective kind of practice.
+      </p>
       <div className="card">
-        <h3>✨ Generate a new passage</h3>
-        {status && !status.ai ? <p className="muted">{status.error}</p> : (
-          <>
-            <div className="form-row">
-              <label>Level <select value={level} onChange={(e) => setLevel(Number(e.target.value))}>{[5, 4, 3, 2, 1].map((l) => <option key={l} value={l}>{LEVEL_NAMES[l]}</option>)}</select></label>
-              <label>Type <select value={kind} onChange={(e) => setKind(e.target.value)}>{KINDS.map((k) => <option key={k}>{k}</option>)}</select></label>
+        {BUILTIN_READINGS.map((r) => {
+          const h = history.find((x) => x.id === r.id);
+          return (
+            <div key={r.id} className="conv-row">
+              <span className="tag">{LEVEL_NAMES[r.level]}</span>
+              <button className="link jp" onClick={() => setDoc(r)}><Ruby text={r.title} force /></button>
+              {h?.score !== undefined && <span className="muted small">last score {h.score}%</span>}
             </div>
-            <input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Topic (optional): e.g. cats, a trip to Kyoto, working from home…" />
-            <button className="primary" onClick={generate} disabled={busy || !status}>{busy ? 'Writing your passage…' : 'Generate'}</button>
-            {err && <p className="error">{err}</p>}
-          </>
-        )}
-      </div>
-      <div className="card">
-        <h3>Built-in passages</h3>
-        {BUILTIN_READINGS.map((r) => (
-          <div key={r.id} className="conv-row">
-            <button className="link jp" onClick={() => setDoc(r)}><Ruby text={r.title} force /></button>
-            <span className="tag">{LEVEL_NAMES[r.level]}</span>
-            {history.find((h) => h.id === r.id)?.score !== undefined && <span className="muted small">score {history.find((h) => h.id === r.id)!.score}%</span>}
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
 }
 
-function ReadingView({ doc, onBack }: { doc: ReadingResponse & { id: string; level: number }; onBack: () => void }) {
+function ReadingView({ doc, onBack }: { doc: Doc; onBack: () => void }) {
   const [showEn, setShowEn] = useState(false);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const addReading = useStore((s) => s.addReading);

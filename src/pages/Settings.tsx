@@ -1,15 +1,14 @@
 import { useRef, useState } from 'react';
 import { useStore, exportState } from '../lib/store';
 import { japaneseVoices, speak, ttsAvailable } from '../lib/speech';
-import { useAiStatus } from '../lib/ai';
-import { SetupHelp } from './Chat';
+import { sustainableNewPerDay } from '../lib/planner';
 
 export default function SettingsPage() {
   const s = useStore((st) => st.settings);
   const update = useStore((st) => st.updateSettings);
   const importState = useStore((st) => st.importState);
   const reset = useStore((st) => st.reset);
-  const status = useAiStatus();
+  const timing = useStore((st) => st.timing);
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState('');
   const voices = japaneseVoices();
@@ -31,10 +30,28 @@ export default function SettingsPage() {
       <h1>⚙️ Settings</h1>
       <div className="card settings">
         <label>Your name <input value={s.name} onChange={(e) => update({ name: e.target.value })} placeholder="Used for greetings" /></label>
-        <label>Daily review goal <input type="number" min={10} max={1000} value={s.dailyReviewGoal} onChange={(e) => update({ dailyReviewGoal: Number(e.target.value) || 100 })} /></label>
         <label className="toggle"><input type="checkbox" checked={s.showFurigana} onChange={(e) => update({ showFurigana: e.target.checked })} /> Show furigana (readings above kanji)</label>
         <label className="toggle"><input type="checkbox" checked={s.reviewTyping} onChange={(e) => update({ reviewTyping: e.target.checked })} /> Type answers in reviews (kana & readings)</label>
         <label className="toggle"><input type="checkbox" checked={s.autoSpeak} onChange={(e) => update({ autoSpeak: e.target.checked })} /> Play audio automatically</label>
+      </div>
+      <div className="card settings">
+        <h3>Study plan</h3>
+        <label>Daily study time: <strong>{s.dailyMinutes} min</strong>
+          <input type="range" min={5} max={120} step={5} value={s.dailyMinutes} onChange={(e) => update({ dailyMinutes: Number(e.target.value) })} />
+        </label>
+        <label>Max new items per day <input type="number" min={1} max={100} value={s.maxNewPerDay} onChange={(e) => update({ maxNewPerDay: Math.max(1, Number(e.target.value) || 1) })} /></label>
+        <p className="muted small">
+          With {s.dailyMinutes} min/day you can sustain about <strong>{sustainableNewPerDay(s, timing)} new items/day</strong> (measured: ~{Math.round(timing.secPerReview)}s per review, ~{Math.round(timing.secPerNew)}s to learn a new item).
+          Each new item keeps generating reviews for weeks, so the planner limits new material to what your time budget can keep alive.
+        </p>
+        <label>Desired retention: <strong>{Math.round(s.retention * 100)}%</strong>
+          <input type="range" min={0.8} max={0.95} step={0.01} value={s.retention} onChange={(e) => update({ retention: Number(e.target.value) })} />
+        </label>
+        <p className="muted small">
+          The chance you still remember a card when it comes up for review. 90% is the sweet spot for most learners. Going higher makes reviews much more frequent
+          (95% needs roughly twice the reviews of 90%), while going lower saves time but means you forget more along the way.
+        </p>
+        <label className="toggle"><input type="checkbox" checked={s.handwriting} onChange={(e) => update({ handwriting: e.target.checked })} /> Add handwriting cards (write kanji & kana from memory once you know them)</label>
       </div>
       <div className="card settings">
         <h3>Voice</h3>
@@ -48,16 +65,6 @@ export default function SettingsPage() {
         )}
         <label>Speed {s.speechRate.toFixed(2)}× <input type="range" min={0.5} max={1.3} step={0.05} value={s.speechRate} onChange={(e) => update({ speechRate: Number(e.target.value) })} /></label>
         <button onClick={() => speak('こんにちは。日本語の勉強を頑張りましょう!')}>🔊 Test voice</button>
-      </div>
-      <div className="card settings">
-        <h3>AI tutor</h3>
-        <p>{status ? (status.ai ? '✅ Connected' : `⚠️ ${status.error}`) : 'Checking…'}</p>
-        <label>Model <select value={s.aiModel} onChange={(e) => update({ aiModel: e.target.value })}>
-          <option value="claude-opus-5-5">Claude Opus 5.5 (best quality)</option>
-          <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (faster, cheaper)</option>
-          <option value="claude-haiku-5-5">Claude Haiku 5.5 (fastest, cheapest)</option>
-        </select></label>
-        {status && !status.ai && <SetupHelp />}
       </div>
       <div className="card settings">
         <h3>Your data</h3>

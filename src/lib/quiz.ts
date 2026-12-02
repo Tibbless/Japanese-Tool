@@ -136,3 +136,28 @@ export function levelExam(c: Content, level: number): Question[] {
 
 export const PASS_UNIT = 80;
 export const PASS_EXAM = 75;
+
+/** Production: English meaning → type the reading. Harder than recognition, so it builds stronger memories. */
+export function produceQuestion(v: Vocab): Question {
+  const form = splitForms(v.w)[0];
+  const reading = splitForms(v.r)[0];
+  return {
+    id: `vp:${v.id}`, instruction: 'How do you say this in Japanese? Type the reading', main: meaningOf(v), kind: 'type',
+    accept: [...splitForms(v.r), ...splitForms(v.w)], input: 'kana', audio: reading,
+    reveal: `${form}${form !== reading ? `【${reading}】` : ''}: ${v.m}`, card: `vocab:${v.id}:produce`, skill: 'vocab',
+  };
+}
+
+/** Reverse kanji recognition: meaning → pick the kanji. */
+export function kanjiFromMeaning(k: Kanji, pool: Kanji[]): Question {
+  const others = pool.filter((p) => p.c !== k.c);
+  const { options, answer } = choice(k.c, distinct(k.c, others.map((o) => o.c)));
+  return { id: `kc:${k.c}`, instruction: 'Which kanji means…', main: k.m.slice(0, 3).join(', '), kind: 'choice', options, answer, reveal: `${k.c}: ${k.m.slice(0, 3).join(', ')}`, skill: 'kanji' };
+}
+
+/** Grammar: meaning → pick the pattern. */
+export function grammarFromMeaning(g: GrammarPoint, pool: GrammarPoint[] = GRAMMAR): Question {
+  const near = pool.filter((p) => p.id !== g.id && Math.abs(p.level - g.level) <= 1);
+  const { options, answer } = choice(g.pattern, distinct(g.pattern, near.map((p) => p.pattern)));
+  return { id: `gm:${g.id}`, instruction: 'Which grammar expresses…', main: g.meaning, sub: g.formation, kind: 'choice', options, answer, reveal: `${g.pattern}: ${g.meaning}`, skill: 'grammar' };
+}

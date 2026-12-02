@@ -1,19 +1,18 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useContent, sectionsOf, cardsForSection, isPassed, isUnlocked, type Section } from '../lib/progress';
+import { useContent, sectionsOf, sectionItems, cardsForSection, isPassed, isUnlocked, isLearned, type Section, type Item } from '../lib/progress';
 import { useStore } from '../lib/store';
 import { LEVEL_NAMES, type Content, type Unit } from '../lib/data';
-import { KANA_GROUPS } from '../data/kana';
+import { Learn, ItemView } from '../components/Learn';
 import { grammarById } from '../data/grammar';
-import { KanaCard, KanjiCard, VocabCard, GrammarCard } from '../components/ItemCards';
 import { QuizRunner, type QuizResult } from '../components/QuizRunner';
-import { unitCheckpoint, levelExam, kanaQuestion, vocabQuestions, kanjiQuestions, grammarQuestion, PASS_UNIT, PASS_EXAM, type Question } from '../lib/quiz';
-import { sample, shuffle } from '../lib/japanese';
+import { Rating } from '../lib/srs';
+import { unitCheckpoint, levelExam, PASS_UNIT, PASS_EXAM, type Question } from '../lib/quiz';
 
 const SECTION_LABEL: Record<Section, string> = { kana: 'Kana', kanji: 'Kanji', vocab: 'Vocabulary', grammar: 'Grammar' };
-const BATCH = 10;
+const BATCH = 8;
 
-type Mode = { t: 'overview' } | { t: 'study'; section: Section; batch: number } | { t: 'practice'; section: Section; batch: number; qs: Question[] } | { t: 'checkpoint'; qs: Question[] } | { t: 'result'; r: QuizResult };
+type Mode = { t: 'overview' } | { t: 'learn'; section: Section; items: Item[] } | { t: 'browse'; section: Section } | { t: 'checkpoint'; qs: Question[] } | { t: 'result'; r: QuizResult };
 
 export default function UnitPage() {
   const { id = '' } = useParams();
@@ -31,33 +30,26 @@ export default function UnitPage() {
 
   const startCheckpoint = () => setMode({ t: 'checkpoint', qs: u.kind === 'exam' ? levelExam(content, u.level) : unitCheckpoint(content, u) });
 
-  if (mode.t === 'study') {
-    const items = sectionItems(content, u, mode.section);
-    const batches = Math.ceil(items.length / BATCH);
-    const slice = items.slice(mode.batch * BATCH, (mode.batch + 1) * BATCH);
+  if (mode.t === 'learn') {
     return (
       <div className="page">
         <Back onClick={() => setMode({ t: 'overview' })} label={u.title} />
-        <h2>{SECTION_LABEL[mode.section]} {batches > 1 && <span className="muted">· set {mode.batch + 1} of {batches}</span>}</h2>
-        <Flashcards key={`${mode.section}-${mode.batch}`} items={slice} render={(it) => renderItem(content, it)} onFinish={() =>
-          setMode({ t: 'practice', section: mode.section, batch: mode.batch, qs: practiceFor(content, u, mode.section, slice) })
-        } />
+        <h2>{SECTION_LABEL[mode.section]}</h2>
+        <Learn key={mode.items.map((x) => x.key).join()} content={content} items={mode.items} onDone={() => {
+          const st = useStore.getState();
+          if (sectionItems(content, u, mode.section).every((it) => isLearned(content, it, st.cards))) st.markSection(u.id, mode.section);
+          setMode({ t: 'overview' });
+        }} />
       </div>
     );
   }
 
-  if (mode.t === 'practice') {
-    const items = sectionItems(content, u, mode.section);
-    const batches = Math.ceil(items.length / BATCH);
+  if (mode.t === 'browse') {
     return (
       <div className="page">
         <Back onClick={() => setMode({ t: 'overview' })} label={u.title} />
-        <QuizRunner title={`Quick practice: ${SECTION_LABEL[mode.section]}`} questions={mode.qs} updateSrs={false} onDone={() => {
-          const slice = items.slice(mode.batch * BATCH, (mode.batch + 1) * BATCH);
-          s.addCards(cardsForItems(content, u, mode.section, slice));
-          if (mode.batch + 1 < batches) setMode({ t: 'study', section: mode.section, batch: mode.batch + 1 });
-          else { s.markSection(u.id, mode.section); setMode({ t: 'overview' }); }
-        }} />
+        <h2>{SECTION_LABEL[mode.section]}</h2>
+        <Flashcards items={sectionItems(content, u, mode.section)} render={(it) => <ItemView content={content} item={it} />} onFinish={() => setMode({ t: 'overview' })} />
       </div>
     );
   }
@@ -72,7 +64,7 @@ export default function UnitPage() {
           else {
             s.recordCheckpoint(u.id, r.score, r.score >= pass);
             // anything missed goes into (or stays in) the review queue
-            if (r.score >= pass) for (const sec of sectionsOf(u)) s.addCards(cardsForSection(content, u, sec));
+            if (r.score >= pass) for (const sec of sectionsOf(u)) s.seedCards(cardsForSection(content, u, sec), Rating.Good);
           }
           setMode({ t: 'result', r });
         }} />
@@ -125,7 +117,7 @@ export default function UnitPage() {
             Score {PASS_EXAM}% or more to complete the milestone. Passing also counts as a <strong>placement test</strong>: every unit at this level and below is marked complete.
           </p>
           {best && <p>Best score: <strong>{best.score}%</strong> {best.passed ? '✓ passed' : ''}</p>}
-          {u.level < 6 && <p className="muted small">Tip: also try a <Link to={`/read?level=${u.level}`}>graded reading</Link> and a <Link to="/chat">conversation</Link> at this level.</p>}
+          {u.level < 6 && <p className="muted small">Tip: also try a <Link to={`/read?level=${u.level}`}>graded reading</Link> and the <Link to="/speak">speaking drills</Link> at this level.</p>}
           <button className="primary" onClick={startCheckpoint}>Start exam</button>
         </div>
       </div>
@@ -133,22 +125,28 @@ export default function UnitPage() {
   }
 
   const sections = sectionsOf(u);
-  const allStudied = sections.every((x) => progress?.sections.includes(x));
+  const allStudied = sections.every((x) => sectionItems(content, u, x).every((it) => isLearned(content, it, s.cards)));
   return (
     <div className="page">
       <Back onClick={() => nav('/path')} label="Path" />
       <h1>{u.title} {isPassed(u, s.units, s.exams) && <span className="tag ok">✓ passed</span>}</h1>
-      <p className="muted">Study each section: you'll see each item, do a quick practice, and it joins your review queue. Then take the checkpoint.</p>
+      <p className="muted">The easiest way through is <Link to="/study">Today's session</Link>, which feeds you new items from this unit at a sustainable pace alongside your reviews. You can also learn a section directly here. Each item is shown once, recalled twice at growing gaps, then joins your reviews.</p>
       <div className="sections">
         {sections.map((sec) => {
-          const n = sectionItems(content, u, sec).length;
-          const done = progress?.sections.includes(sec);
+          const all = sectionItems(content, u, sec);
+          const todo = all.filter((it) => !isLearned(content, it, s.cards));
+          const n = all.length;
+          const done = todo.length === 0;
           return (
             <div key={sec} className={`card section ${done ? 'done' : ''}`}>
               <h3>{SECTION_LABEL[sec]} {done && '✓'}</h3>
-              <p className="muted">{n} item{n > 1 ? 's' : ''}</p>
+              <p className="muted">{n - todo.length} / {n} learned</p>
+              <div className="bar"><div style={{ width: `${(100 * (n - todo.length)) / n}%` }} /></div>
               <Preview content={content} u={u} sec={sec} />
-              <button className={done ? '' : 'primary'} onClick={() => setMode({ t: 'study', section: sec, batch: 0 })}>{done ? 'Study again' : 'Study'}</button>
+              <div className="row">
+                {!done && <button className="primary" onClick={() => setMode({ t: 'learn', section: sec, items: todo.slice(0, BATCH) })}>Learn {Math.min(BATCH, todo.length)}</button>}
+                <button onClick={() => setMode({ t: 'browse', section: sec })}>Browse</button>
+              </div>
             </div>
           );
         })}
@@ -160,52 +158,6 @@ export default function UnitPage() {
       </div>
     </div>
   );
-}
-
-type Item = { kind: Section; key: string };
-
-function sectionItems(c: Content, u: Unit, sec: Section): Item[] {
-  switch (sec) {
-    case 'kana': return KANA_GROUPS.filter((g) => u.kana?.includes(g.id)).flatMap((g) => g.chars.map((ch) => ({ kind: sec, key: ch.kana })));
-    case 'kanji': return u.kanji.map((k) => ({ kind: sec, key: k }));
-    case 'vocab': return u.vocab.filter((v) => c.vocab.has(v)).map((v) => ({ kind: sec, key: v }));
-    case 'grammar': return u.grammar.map((g) => ({ kind: sec, key: g }));
-  }
-}
-
-function cardsForItems(c: Content, u: Unit, sec: Section, items: Item[]) {
-  const keys = new Set(items.map((i) => i.key));
-  return cardsForSection(c, u, sec).filter((id) => {
-    const key = id.slice(id.indexOf(':') + 1, id.lastIndexOf(':'));
-    return keys.has(key);
-  });
-}
-
-const kanaChar = (k: string) => KANA_GROUPS.flatMap((g) => g.chars).find((c) => c.kana === k)!;
-
-function renderItem(c: Content, it: Item) {
-  switch (it.kind) {
-    case 'kana': return <KanaCard k={kanaChar(it.key)} />;
-    case 'kanji': return <KanjiCard k={c.kanji.get(it.key)!} content={c} />;
-    case 'vocab': return <VocabCard v={c.vocab.get(it.key)!} />;
-    case 'grammar': return <GrammarCard g={grammarById.get(it.key)!} />;
-  }
-}
-
-function practiceFor(c: Content, u: Unit, sec: Section, items: Item[]): Question[] {
-  if (sec === 'kana') {
-    const pool = items.map((i) => kanaChar(i.key));
-    return shuffle(pool.map((k) => kanaQuestion(k, pool, false)));
-  }
-  if (sec === 'kanji') {
-    const pool = [...c.kanji.values()].filter((k) => k.l === u.level);
-    return shuffle(items.map((i) => kanjiQuestions(c.kanji.get(i.key)!, pool)[0]));
-  }
-  if (sec === 'vocab') {
-    const pool = [...c.vocab.values()].filter((v) => v.l === u.level);
-    return shuffle(items.map((i) => sample(vocabQuestions(c.vocab.get(i.key)!, pool).slice(0, 3), 1)[0]));
-  }
-  return items.map((i) => grammarQuestion(grammarById.get(i.key)!));
 }
 
 function Preview({ content, u, sec }: { content: Content; u: Unit; sec: Section }) {

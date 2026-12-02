@@ -66,6 +66,7 @@ for (const [ch, k] of Object.entries(rawKanji)) {
     on: k.readings_on ?? [],
     kun: k.readings_kun ?? [],
     s: k.strokes,
+    p: (k.wk_radicals ?? []).slice(0, 5),
     f: k.freq ?? 9999,
   });
 }
@@ -119,3 +120,40 @@ fs.writeFileSync(path.join(out, 'vocab.json'), JSON.stringify(vocab));
 fs.writeFileSync(path.join(out, 'units.json'), JSON.stringify(units));
 const summary = LEVELS.map((n) => `N${n}: ${kanji.filter((k) => k.l === n).length} kanji, ${vocab.filter((v) => v.l === n).length} words, ${units.filter((u) => u.level === n).length} units`);
 console.log(summary.join('\n'));
+
+// ---- Stroke order (KanjiVG, CC BY-SA 3.0): bundled so the app needs no network ----
+const kvgDir = path.join(cache, 'kvg');
+fs.mkdirSync(kvgDir, { recursive: true });
+const kanaChars = [];
+for (let c = 0x3041; c <= 0x3096; c++) kanaChars.push(String.fromCodePoint(c));
+for (let c = 0x30a1; c <= 0x30fa; c++) kanaChars.push(String.fromCodePoint(c));
+kanaChars.push('ー');
+const groups = { 6: kanaChars, ...Object.fromEntries(LEVELS.map((n) => [n, kanji.filter((k) => k.l === n).map((k) => k.c)])) };
+async function strokesFor(ch) {
+  const hex = ch.codePointAt(0).toString(16).padStart(5, '0');
+  const file = path.join(kvgDir, `${hex}.json`);
+  if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
+  let paths = null;
+  for (let attempt = 0; attempt < 3 && !paths; attempt++) {
+    try {
+      const res = await fetch(`https://raw.githubusercontent.com/KanjiVG/kanjivg/master/kanji/${hex}.svg`);
+      if (res.status === 404) { paths = []; break; }
+      if (!res.ok) throw new Error(String(res.status));
+      // KanjiVG coordinates have 2 decimals; round to 1 to halve the size
+      paths = [...(await res.text()).matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((m) => m[1].replace(/-?\d+\.\d+/g, (n) => String(Math.round(Number(n) * 10) / 10)));
+    } catch { await new Promise((r) => setTimeout(r, 500 * (attempt + 1))); }
+  }
+  if (paths === null) throw new Error(`could not download strokes for ${ch}`);
+  fs.writeFileSync(file, JSON.stringify(paths));
+  return paths;
+}
+for (const [level, chars] of Object.entries(groups)) {
+  const out2 = {};
+  for (let i = 0; i < chars.length; i += 24) {
+    const batch = chars.slice(i, i + 24);
+    const res = await Promise.all(batch.map(strokesFor));
+    batch.forEach((ch, j) => { if (res[j].length) out2[ch] = res[j]; });
+  }
+  fs.writeFileSync(path.join(out, `strokes-${level}.json`), JSON.stringify(out2));
+  console.log(`strokes level ${level}: ${Object.keys(out2).length}/${chars.length}`);
+}

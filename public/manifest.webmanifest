@@ -1,0 +1,9 @@
+{
+  "name": "日本語 Path: zero to N1",
+  "short_name": "日本語 Path",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f5f2",
+  "theme_color": "#d6455d",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

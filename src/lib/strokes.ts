@@ -1,39 +1,40 @@
-// Stroke-order data from KanjiVG (CC BY-SA 3.0, https://kanjivg.tagaini.net) and a simple stroke grader.
+// Stroke-order data from KanjiVG (CC BY-SA 3.0, https://kanjivg.tagaini.net), bundled in public/data
+// by scripts/build-data.mjs, plus a simple stroke grader.
+import { loadContent } from './data';
+
 export type Pt = [number, number];
 
-const memo = new Map<string, Promise<string[]>>();
-const SOURCES = [
-  (hex: string) => `https://cdn.jsdelivr.net/gh/KanjiVG/kanjivg@master/kanji/${hex}.svg`,
-  (hex: string) => `https://raw.githubusercontent.com/KanjiVG/kanjivg/master/kanji/${hex}.svg`,
-];
-
-/** Returns the SVG path data of each stroke (109×109 coordinate space), in stroke order. */
-export function getStrokes(ch: string): Promise<string[]> {
-  if (!memo.has(ch)) {
-    const p = (async () => {
-      const hex = ch.codePointAt(0)!.toString(16).padStart(5, '0');
-      const cacheKey = `kvg:${hex}`;
-      const cached = localStorage.getItem(cacheKey);
-      if (cached) return JSON.parse(cached) as string[];
-      let lastErr: unknown;
-      for (const src of SOURCES) {
-        try {
-          const res = await fetch(src(hex));
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const svg = await res.text();
-          const paths = [...svg.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((m) => m[1]);
-          if (!paths.length) throw new Error('no strokes');
-          try { localStorage.setItem(cacheKey, JSON.stringify(paths)); } catch { /* storage full */ }
-          return paths;
-        } catch (e) { lastErr = e; }
-      }
-      throw lastErr ?? new Error('Stroke data unavailable');
-    })();
-    p.catch(() => memo.delete(ch));
-    memo.set(ch, p);
+const files = new Map<string, Promise<Record<string, string[]>>>();
+function loadFile(group: number) {
+  const k = String(group);
+  if (!files.has(k)) {
+    const p = fetch(`${import.meta.env.BASE_URL}data/strokes-${group}.json`).then((r) => {
+      if (!r.ok) throw new Error('Stroke data missing');
+      return r.json();
+    });
+    p.catch(() => files.delete(k));
+    files.set(k, p);
   }
-  return memo.get(ch)!;
+  return files.get(k)!;
 }
+
+const isKana = (ch: string) => /[ぁ-ゖァ-ヺー]/.test(ch);
+
+/** SVG path data of each stroke (109×109 coordinate space), in stroke order. */
+export async function getStrokes(ch: string): Promise<string[]> {
+  let group = 6;
+  if (!isKana(ch)) {
+    const k = (await loadContent()).kanji.get(ch);
+    if (!k) throw new Error(`No stroke data for ${ch}`);
+    group = k.l;
+  }
+  const paths = (await loadFile(group))[ch];
+  if (!paths?.length) throw new Error(`No stroke data for ${ch}`);
+  return paths;
+}
+
+/** Whether a character can be practised in handwriting (single kana or JLPT kanji). */
+export const writable = (s: string) => [...s].length === 1;
 
 let svgNs: SVGSVGElement | null = null;
 /** Samples n evenly spaced points along an SVG path. */

@@ -5,7 +5,6 @@ import { GRAMMAR, plainExample } from '../data/grammar';
 import { splitForms, LEVEL_NAMES } from '../lib/data';
 import { listen, recognitionAvailable, speak } from '../lib/speech';
 import { sample, similarity, toHiragana } from '../lib/japanese';
-import { Link } from 'react-router-dom';
 
 interface Target { text: string; reading?: string; en: string }
 
@@ -52,7 +51,7 @@ export default function Speaking() {
   return (
     <div className="page">
       <h1>🎤 Speaking</h1>
-      <p className="muted">Shadowing practice: listen to a native-like voice, repeat it, and get a pronunciation match score from speech recognition. For free conversation, try the <Link to="/chat">conversation partner</Link> with hands-free voice mode.</p>
+      <p className="muted">Shadowing practice: listen to a native-like voice, repeat it, and get a pronunciation match score from speech recognition.</p>
       {!recognitionAvailable() && <p className="card error">Speech recognition isn't available in this browser. Use Chrome or Edge (desktop or Android) or Safari 17+. You can still listen and shadow.</p>}
       <div className="form-row">
         <label>Level <select value={lv} onChange={(e) => { setLevel(Number(e.target.value)); setTarget(null); }}>{[5, 4, 3, 2, 1].map((l) => <option key={l} value={l}>{LEVEL_NAMES[l]}</option>)}</select></label>

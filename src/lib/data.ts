@@ -2,7 +2,7 @@
 import { GRAMMAR, type GrammarPoint } from '../data/grammar';
 import { KANA_GROUPS } from '../data/kana';
 
-export interface Kanji { c: string; l: number; m: string[]; on: string[]; kun: string[]; s: number; f: number }
+export interface Kanji { c: string; l: number; m: string[]; on: string[]; kun: string[]; s: number; f: number; p: string[] }
 export interface Vocab { id: string; w: string; r: string; m: string; l: number }
 interface RawUnit { id: string; level: number; index: number; kanji: string[]; vocab: string[] }
 

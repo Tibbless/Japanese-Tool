@@ -6,7 +6,7 @@ function useStrokes(ch: string) {
   const [error, setError] = useState('');
   useEffect(() => {
     setPaths(null); setError('');
-    getStrokes(ch).then(setPaths, () => setError('Stroke data could not be loaded (offline?).'));
+    getStrokes(ch).then(setPaths, () => setError('No stroke-order data for this character.'));
   }, [ch]);
   return { paths, error };
 }

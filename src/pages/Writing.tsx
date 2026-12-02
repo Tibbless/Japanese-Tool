@@ -1,28 +1,25 @@
 import { useMemo, useState } from 'react';
-import { useContent, useLevel } from '../lib/progress';
+import { useContent } from '../lib/progress';
 import { useStore } from '../lib/store';
 import { KANA_GROUPS } from '../data/kana';
-import { GRAMMAR } from '../data/grammar';
 import { DrawPad, StrokeOrder } from '../components/Strokes';
-import { ai, useAiStatus, type CheckResponse } from '../lib/ai';
-import { Ruby, SpeakButton } from '../components/Ruby';
 import { LEVEL_NAMES } from '../lib/data';
-import { imeConvert, sample } from '../lib/japanese';
+import { sample } from '../lib/japanese';
 
-type Tab = 'hiragana' | 'katakana' | 'kanji' | 'compose';
+type Tab = 'hiragana' | 'katakana' | 'kanji';
 
 export default function Writing() {
   const [tab, setTab] = useState<Tab>('hiragana');
   return (
     <div className="page">
       <h1>✍️ Writing</h1>
-      <p className="muted">Learn correct stroke order: watch the animation, trace over the guide, then write from memory. Each stroke is checked as you draw.</p>
+      <p className="muted">Free practice: watch the stroke order, trace over the guide, then write from memory. Each stroke is checked as you draw. Handwriting is also built into your reviews: once you know a kanji or kana well, "write it from memory" cards are added automatically.</p>
       <div className="tabs">
-        {(['hiragana', 'katakana', 'kanji', 'compose'] as Tab[]).map((t) => (
-          <button key={t} className={tab === t ? 'sel' : ''} onClick={() => setTab(t)}>{t === 'compose' ? 'Compose sentences' : t[0].toUpperCase() + t.slice(1)}</button>
+        {(['hiragana', 'katakana', 'kanji'] as Tab[]).map((t) => (
+          <button key={t} className={tab === t ? 'sel' : ''} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>
         ))}
       </div>
-      {tab === 'compose' ? <Compose /> : <CharPractice key={tab} tab={tab} />}
+      <CharPractice key={tab} tab={tab} />
     </div>
   );
 }
@@ -88,67 +85,6 @@ function CharPractice({ tab }: { tab: 'hiragana' | 'katakana' | 'kanji' }) {
             ))}
           </div>
         </div>
-      )}
-    </div>
-  );
-}
-
-function Compose() {
-  const status = useAiStatus();
-  const level = useLevel();
-  const { content } = useContent();
-  const cards = useStore((s) => s.cards);
-  const logActivity = useStore((s) => s.logActivity);
-  const [target, setTarget] = useState<{ text: string; meaning: string } | null>(null);
-  const [sentence, setSentence] = useState('');
-  const [kana, setKana] = useState(false);
-  const [res, setRes] = useState<CheckResponse | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-
-  const pick = () => {
-    setRes(null); setSentence('');
-    const learnedGrammar = GRAMMAR.filter((g) => cards[`grammar:${g.id}:cloze`]);
-    const learnedVocab = content ? [...content.vocab.values()].filter((v) => cards[`vocab:${v.id}:meaning`]) : [];
-    const pool = [
-      ...learnedGrammar.map((g) => ({ text: g.pattern, meaning: `grammar: ${g.meaning}` })),
-      ...learnedVocab.map((v) => ({ text: v.w, meaning: v.m })),
-    ];
-    const fallback = GRAMMAR.filter((g) => g.level === Math.min(5, level)).map((g) => ({ text: g.pattern, meaning: `grammar: ${g.meaning}` }));
-    setTarget(sample(pool.length ? pool : fallback, 1)[0]);
-  };
-
-  const check = async () => {
-    setBusy(true); setErr('');
-    try { setRes(await ai.check({ sentence, target: target?.text, level })); logActivity('write'); } catch (e) { setErr((e as Error).message); }
-    setBusy(false);
-  };
-
-  if (status && !status.ai) return <div className="card muted">{status.error}</div>;
-  return (
-    <div className="card">
-      <p>Write your own sentence using a word or grammar point you've learned. Sakura will correct it and explain any mistakes.</p>
-      {!target ? <button className="primary" onClick={pick}>Give me a prompt</button> : (
-        <>
-          <div className="prompt"><div className="big-word">{target.text}</div><div className="muted">{target.meaning}</div></div>
-          <div className="row">
-            <label className="toggle"><input type="checkbox" checked={kana} onChange={(e) => setKana(e.target.checked)} /> romaji → kana</label>
-          </div>
-          <textarea rows={3} value={sentence} onChange={(e) => setSentence(kana ? imeConvert(e.target.value) : e.target.value)} placeholder="Write a sentence in Japanese…" />
-          <div className="row">
-            <button className="primary" onClick={check} disabled={busy || !sentence.trim()}>{busy ? 'Checking…' : 'Check my sentence'}</button>
-            <button onClick={pick}>New prompt</button>
-          </div>
-          {err && <p className="error">{err}</p>}
-          {res && (
-            <div className={`feedback ${res.ok ? 'ok' : 'bad'}`}>
-              <strong>{res.score}/100 {res.ok ? '· Great!' : ''}</strong>
-              <div className="jp big"><Ruby text={res.corrected} /> <SpeakButton text={res.corrected} /></div>
-              <p>{res.feedback}</p>
-              {!res.usedTarget && <p className="small">Tip: try to use 「{target.text}」 in your sentence.</p>}
-            </div>
-          )}
-        </>
       )}
     </div>
   );
