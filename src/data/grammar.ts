@@ -1,0 +1,227 @@
+// Curated JLPT grammar points. In each example, the grammar being taught is wrapped in [[ ]]
+// so quizzes can turn it into a cloze (fill-in-the-blank) question.
+export interface GrammarPoint {
+  id: string;
+  level: number;
+  pattern: string;
+  meaning: string;
+  formation: string;
+  example: string;
+  translation: string;
+}
+
+type Row = [pattern: string, meaning: string, formation: string, example: string, translation: string];
+
+const N5: Row[] = [
+  ['です', 'to be (polite copula)', 'Noun / な-adj + です', '私は学生[[です]]。', 'I am a student.'],
+  ['は', 'topic marker', 'Noun + は', '私[[は]]田中です。', 'As for me, I am Tanaka.'],
+  ['か', 'question marker', 'Sentence + か', 'これは本です[[か]]。', 'Is this a book?'],
+  ['の', 'possessive / noun linker', 'Noun + の + Noun', 'これは私[[の]]かばんです。', 'This is my bag.'],
+  ['も', 'also, too', 'Noun + も', '私[[も]]学生です。', 'I am a student too.'],
+  ['これ・それ・あれ', 'this / that / that over there', 'これ / それ / あれ + は', '[[これ]]は何ですか。', 'What is this?'],
+  ['じゃありません', 'is not (polite negative copula)', 'Noun + じゃありません', '私は先生[[じゃありません]]。', 'I am not a teacher.'],
+  ['ます', 'polite verb ending', 'Verb stem + ます', '毎朝コーヒーを飲み[[ます]]。', 'I drink coffee every morning.'],
+  ['ません', 'polite negative verb', 'Verb stem + ません', '肉は食べ[[ません]]。', "I don't eat meat."],
+  ['ました', 'polite past verb', 'Verb stem + ました', '昨日、映画を見[[ました]]。', 'I watched a movie yesterday.'],
+  ['を', 'direct object marker', 'Noun + を + Verb', 'パン[[を]]食べます。', 'I eat bread.'],
+  ['に (time)', 'at (specific time)', 'Time + に', '七時[[に]]起きます。', 'I get up at seven.'],
+  ['へ / に (direction)', 'to (destination)', 'Place + へ/に + 行く', '学校[[へ]]行きます。', 'I go to school.'],
+  ['で (place of action)', 'at, in (where an action happens)', 'Place + で + Verb', '図書館[[で]]勉強します。', 'I study at the library.'],
+  ['で (means)', 'by, with (means)', 'Means + で', 'バス[[で]]来ました。', 'I came by bus.'],
+  ['が あります / います', 'there is (inanimate / animate)', 'Noun + が + あります/います', '机の上に本が[[あります]]。', 'There is a book on the desk.'],
+  ['い-adjectives', 'describing words ending in い', 'い-adj + Noun / い-adj + です', 'この部屋は[[広い]]です。', 'This room is spacious.'],
+  ['な-adjectives', 'describing words that take な before nouns', 'な-adj + な + Noun', '[[静かな]]町に住んでいます。', 'I live in a quiet town.'],
+  ['くないです', 'negative of い-adjectives', 'い-adj (drop い) + くないです', '今日は[[寒くないです]]。', "It isn't cold today."],
+  ['かったです', 'past of い-adjectives', 'い-adj (drop い) + かったです', '旅行は[[楽しかったです]]。', 'The trip was fun.'],
+  ['て-form (requests)', 'please do ~', 'Verb て-form + ください', 'ここに名前を書いて[[ください]]。', 'Please write your name here.'],
+  ['ている', 'is ~ing (ongoing action/state)', 'Verb て-form + いる', '弟は今テレビを見て[[います]]。', 'My younger brother is watching TV now.'],
+  ['たい', 'want to ~', 'Verb stem + たい', '日本へ行き[[たい]]です。', 'I want to go to Japan.'],
+  ['ましょう', "let's ~", 'Verb stem + ましょう', '一緒に昼ご飯を食べ[[ましょう]]。', "Let's eat lunch together."],
+  ['ませんか', "won't you ~? (invitation)", 'Verb stem + ませんか', '映画を見に行き[[ませんか]]。', "Won't you go see a movie?"],
+  ['から (reason)', 'because, so', 'Clause + から', '雨が降っている[[から]]、出かけません。', "It's raining, so I won't go out."],
+  ['が (but)', 'but', 'Clause + が, Clause', '日本語は難しいです[[が]]、面白いです。', 'Japanese is difficult, but interesting.'],
+  ['〜より〜のほうが', 'A is more ~ than B', 'B より A のほうが Adj', '犬より猫[[のほうが]]好きです。', 'I like cats more than dogs.'],
+  ['一番', 'the most', 'Group で + Noun が 一番 + Adj', '果物の中でりんごが[[一番]]好きです。', 'Of all fruits I like apples the most.'],
+  ['てもいい', 'may, it is okay to ~', 'Verb て-form + もいい', '窓を開けて[[もいいですか]]。', 'May I open the window?'],
+  ['てはいけない', 'must not ~', 'Verb て-form + はいけない', 'ここでたばこを吸って[[はいけません]]。', 'You must not smoke here.'],
+  ['ないでください', "please don't ~", 'Verb ない-form + でください', '写真を撮ら[[ないでください]]。', "Please don't take photos."],
+  ['たことがある', 'have done ~ before', 'Verb た-form + ことがある', '富士山に登っ[[たことがあります]]。', 'I have climbed Mt. Fuji before.'],
+  ['〜たり〜たりする', 'do things like A and B', 'Verb た-form + り … たりする', '週末は掃除し[[たり]]、洗濯したりします。', 'On weekends I do things like cleaning and laundry.'],
+  ['前に', 'before ~', 'Verb dictionary form + 前に', '寝る[[前に]]歯を磨きます。', 'I brush my teeth before sleeping.'],
+  ['てから', 'after doing ~', 'Verb て-form + から', '宿題をして[[から]]遊びます。', "I'll play after doing my homework."],
+  ['に行く', 'go to (do something)', 'Verb stem + に行く', 'デパートへ服を買い[[に行きます]]。', "I'm going to the department store to buy clothes."],
+  ['でしょう', 'probably', 'Plain form + でしょう', '明日は晴れる[[でしょう]]。', 'It will probably be sunny tomorrow.'],
+  ['まだ〜ていない', 'not yet', 'まだ + Verb て-form + いない', 'まだ昼ご飯を食べて[[いません]]。', "I haven't eaten lunch yet."],
+  ['なる', 'to become', 'Noun に / い-adj く + なる', '暖かく[[なりました]]ね。', "It's gotten warmer, hasn't it."],
+];
+
+const N4: Row[] = [
+  ['Potential form', 'can, be able to', 'う-verbs: -e + る / る-verbs: -られる', '私は漢字が少し[[読めます]]。', 'I can read a little kanji.'],
+  ['ことができる', 'can, be able to', 'Verb dictionary form + ことができる', '彼はピアノを弾く[[ことができます]]。', 'He can play the piano.'],
+  ['つもり', 'intend to', 'Verb dictionary form + つもり', '来年、日本に留学する[[つもり]]です。', 'I intend to study abroad in Japan next year.'],
+  ['Volitional (よう)', "let's / I shall (plain)", 'う-verbs: -o + う / る-verbs: -よう', '今日は早く[[寝よう]]。', "I'll go to bed early today."],
+  ['ようと思う', 'I think I will ~', 'Volitional + と思う', '新しい車を買お[[うと思います]]。', "I'm thinking of buying a new car."],
+  ['なければならない', 'must, have to', 'Verb ない-form (drop い) + ければならない', '明日までにレポートを出さ[[なければなりません]]。', 'I have to submit the report by tomorrow.'],
+  ['なくてもいい', "don't have to", 'Verb ない-form (drop い) + くてもいい', '明日は来[[なくてもいい]]ですよ。', "You don't have to come tomorrow."],
+  ['ほうがいい', 'had better, should', 'Verb た-form / ない-form + ほうがいい', '早く病院へ行った[[ほうがいい]]です。', 'You had better go to the hospital soon.'],
+  ['〜と (conditional)', 'when / whenever (natural result)', 'Verb dictionary form + と', 'このボタンを押す[[と]]、お茶が出ます。', 'When you press this button, tea comes out.'],
+  ['〜ば (conditional)', 'if', 'Verb -e + ば', 'お金があれ[[ば]]、旅行したいです。', 'If I had money, I would like to travel.'],
+  ['〜たら', 'if / when', 'Verb た-form + ら', '駅に着い[[たら]]、電話してください。', 'When you arrive at the station, please call me.'],
+  ['〜なら', 'if (it is the case that)', 'Noun / Plain form + なら', '日本へ行く[[なら]]、京都がいいですよ。', "If you're going to Japan, Kyoto is good."],
+  ['〜ても', 'even if', 'Verb て-form + も', '雨が降って[[も]]、試合はあります。', 'Even if it rains, the match will be held.'],
+  ['そうだ (appearance)', 'looks like ~', 'Verb stem / Adj stem + そう', 'このケーキはおいし[[そう]]ですね。', 'This cake looks delicious.'],
+  ['そうだ (hearsay)', 'I heard that ~', 'Plain form + そうだ', '明日は雨が降る[[そうです]]。', 'I heard it will rain tomorrow.'],
+  ['ようだ / みたい', 'seems like ~', 'Plain form + ようだ / みたいだ', '誰か来た[[みたい]]です。', 'It seems someone has come.'],
+  ['らしい', 'apparently, I hear', 'Plain form + らしい', 'あの店は来月閉まる[[らしい]]です。', 'Apparently that shop will close next month.'],
+  ['あげる', 'give (to others)', 'Giver は Receiver に Noun を あげる', '妹に本を[[あげました]]。', 'I gave a book to my little sister.'],
+  ['くれる', 'give (to me / my group)', 'Giver が 私に Noun を くれる', '友達がプレゼントを[[くれました]]。', 'My friend gave me a present.'],
+  ['もらう', 'receive', 'Receiver は Giver に Noun を もらう', '先生に辞書を[[もらいました]]。', 'I received a dictionary from my teacher.'],
+  ['てあげる / てくれる / てもらう', 'do something for someone', 'Verb て-form + あげる / くれる / もらう', '母が料理を作って[[くれました]]。', 'My mother cooked for me.'],
+  ['Passive (られる)', 'be done to (passive)', 'う-verbs: -a + れる / る-verbs: -られる', '弟にケーキを食べ[[られました]]。', 'My cake was eaten by my little brother.'],
+  ['Causative (させる)', 'make / let someone do', 'う-verbs: -a + せる / る-verbs: -させる', '母は子供に野菜を食べ[[させました]]。', 'The mother made her child eat vegetables.'],
+  ['ておく', 'do in advance', 'Verb て-form + おく', 'パーティーの前に飲み物を買って[[おきます]]。', "I'll buy drinks ahead of the party."],
+  ['てしまう', 'end up doing / do completely', 'Verb て-form + しまう', '電車に傘を忘れて[[しまいました]]。', 'I accidentally left my umbrella on the train.'],
+  ['てみる', 'try doing', 'Verb て-form + みる', 'この服を着て[[みても]]いいですか。', 'May I try on these clothes?'],
+  ['ながら', 'while doing', 'Verb stem + ながら', '音楽を聞き[[ながら]]勉強します。', 'I study while listening to music.'],
+  ['のに', 'even though, despite', 'Plain form + のに', 'たくさん勉強した[[のに]]、試験に落ちました。', 'Even though I studied a lot, I failed the exam.'],
+  ['ように (purpose)', 'so that', 'Verb dictionary/ない-form + ように', '忘れない[[ように]]メモします。', "I'll write a memo so that I don't forget."],
+  ['ようになる', 'come to be able to / start to', 'Verb dictionary form + ようになる', '日本語が話せる[[ようになりました]]。', 'I have become able to speak Japanese.'],
+  ['ことにする', 'decide to', 'Verb dictionary form + ことにする', '毎日運動する[[ことにしました]]。', 'I decided to exercise every day.'],
+  ['すぎる', 'too much', 'Verb stem / Adj stem + すぎる', '昨日は飲み[[すぎました]]。', 'I drank too much yesterday.'],
+  ['やすい / にくい', 'easy to / hard to', 'Verb stem + やすい / にくい', 'このペンは書き[[やすい]]です。', 'This pen is easy to write with.'],
+  ['かもしれない', 'might, maybe', 'Plain form + かもしれない', '午後は雪が降る[[かもしれません]]。', 'It might snow in the afternoon.'],
+  ['はずだ', 'should be, expected to', 'Plain form + はずだ', '彼はもう家に着いた[[はず]]です。', 'He should have arrived home already.'],
+  ['場合は', 'in the case that', 'Plain form + 場合は', '火事の[[場合は]]、エレベーターを使わないでください。', 'In case of fire, do not use the elevator.'],
+];
+
+const N3: Row[] = [
+  ['ばかり', 'just did; nothing but', 'Verb た-form + ばかり', '日本に来た[[ばかり]]なので、まだ慣れていません。', "I've just come to Japan, so I'm not used to it yet."],
+  ['ところだ', 'about to / in the middle of / just did', 'Verb dict / ている / た-form + ところだ', '今、出かける[[ところ]]です。', "I'm just about to go out."],
+  ['うちに', 'while (before something changes)', 'Verb dict / ない-form / Adj + うちに', '温かい[[うちに]]食べてください。', 'Please eat it while it is warm.'],
+  ['ために', 'for the purpose of; because of', 'Verb dict / Noun の + ために', '家を買う[[ために]]貯金しています。', "I'm saving money to buy a house."],
+  ['によって', 'by, depending on', 'Noun + によって', 'この小説は有名な作家[[によって]]書かれました。', 'This novel was written by a famous author.'],
+  ['について', 'about, concerning', 'Noun + について', '日本の歴史[[について]]調べています。', "I'm researching Japanese history."],
+  ['として', 'as (in the role of)', 'Noun + として', '通訳[[として]]働いています。', 'I work as an interpreter.'],
+  ['わけだ', 'no wonder; that means', 'Plain form + わけだ', '十年も住んでいたなら、日本語が上手な[[わけ]]だ。', "If you lived there ten years, no wonder your Japanese is good."],
+  ['わけではない', "it doesn't mean that", 'Plain form + わけではない', '肉が嫌いな[[わけではない]]が、あまり食べない。', "It's not that I dislike meat, but I don't eat it much."],
+  ['ことになる', 'it has been decided that', 'Verb dictionary form + ことになる', '来月、大阪に転勤する[[ことになりました]]。', "It's been decided that I'll transfer to Osaka next month."],
+  ['ようにする', 'make an effort to', 'Verb dict / ない-form + ようにする', '毎日野菜を食べる[[ようにしています]]。', 'I make sure to eat vegetables every day.'],
+  ['ように言う', 'tell someone to', 'Verb dict / ない-form + ように言う', '医者にお酒を飲まない[[ように言われました]]。', 'The doctor told me not to drink alcohol.'],
+  ['っぽい', '-ish, tends to', 'Noun / Verb stem + っぽい', '最近、忘れ[[っぽく]]なりました。', "I've become forgetful recently."],
+  ['らしい (typical)', 'typical of, like a true ~', 'Noun + らしい', '今日は春[[らしい]]天気ですね。', "Today's weather is very spring-like."],
+  ['ようとする', 'try to; be about to', 'Volitional + とする', '寝[[ようとした]]時、電話が鳴った。', 'Just as I was about to sleep, the phone rang.'],
+  ['ずに', 'without doing', 'Verb ない-form (drop ない) + ずに', '朝ご飯を食べ[[ずに]]学校へ行った。', 'I went to school without eating breakfast.'],
+  ['ないで (without)', 'without doing', 'Verb ない-form + で', '傘を持た[[ないで]]出かけた。', 'I went out without taking an umbrella.'],
+  ['ほど', 'to the extent that; the more ~ the more', 'Verb / Adj + ほど', '練習すればする[[ほど]]上手になります。', 'The more you practice, the better you get.'],
+  ['ばかりでなく', 'not only ~ but also', 'Plain form / Noun + ばかりでなく', '彼は英語[[ばかりでなく]]、中国語も話せる。', 'He can speak not only English but also Chinese.'],
+  ['たびに', 'every time', 'Verb dict / Noun の + たびに', 'この歌を聞く[[たびに]]、故郷を思い出す。', 'Every time I hear this song, I remember my hometown.'],
+  ['最中に', 'in the middle of', 'Verb ている / Noun の + 最中に', '会議の[[最中に]]電話が鳴った。', 'The phone rang in the middle of the meeting.'],
+  ['ことはない', "there's no need to", 'Verb dictionary form + ことはない', '心配する[[ことはない]]よ。', "There's no need to worry."],
+  ['おかげで', 'thanks to', 'Plain form / Noun の + おかげで', '先生の[[おかげで]]合格できました。', 'Thanks to my teacher, I was able to pass.'],
+  ['せいで', 'because of (negative)', 'Plain form / Noun の + せいで', '雨の[[せいで]]試合が中止になった。', 'The game was cancelled because of the rain.'],
+  ['ば〜のに', 'if only ~ (regret)', 'Verb ば + よかったのに', 'もっと早く言え[[ばよかったのに]]。', 'You should have said so sooner.'],
+  ['くらい / ぐらい', 'about; to the extent', 'Plain form / Noun + くらい', '泣きたい[[くらい]]痛かった。', 'It hurt so much I wanted to cry.'],
+  ['に比べて', 'compared to', 'Noun + に比べて', '去年[[に比べて]]、今年は暑い。', 'Compared to last year, this year is hot.'],
+  ['に対して', 'towards; in contrast to', 'Noun + に対して', 'お客様[[に対して]]失礼なことを言ってはいけない。', 'You must not say rude things to customers.'],
+  ['に違いない', 'must be, no doubt', 'Plain form + に違いない', 'あの人は犯人[[に違いない]]。', 'That person must be the culprit.'],
+  ['はずがない', 'cannot possibly be', 'Plain form + はずがない', '彼がそんなことを言う[[はずがない]]。', "There's no way he would say such a thing."],
+  ['ことにしている', 'make it a rule to', 'Verb dictionary form + ことにしている', '夜十時以降は食べない[[ことにしている]]。', 'I make it a rule not to eat after 10 p.m.'],
+  ['ても構わない', "it's fine if", 'Verb て-form + も構わない', 'ここに座っても[[構いません]]か。', 'Do you mind if I sit here?'],
+  ['させてください', 'please let me', 'Causative て-form + ください', 'その仕事は私にやら[[せてください]]。', 'Please let me do that job.'],
+  ['Causative-passive', 'be made to do', 'う-verbs: -a + される / る-verbs: -させられる', '子供の頃、ピアノを習わ[[された]]。', 'As a child I was made to take piano lessons.'],
+  ['ような気がする', 'have a feeling that', 'Plain form + ような気がする', 'どこかで会った[[ような気がします]]。', 'I feel like we have met somewhere.'],
+];
+
+const N2: Row[] = [
+  ['一方で', 'on the other hand; while', 'Plain form + 一方で', '収入が増える[[一方で]]、支出も増えた。', 'While income increased, expenses also increased.'],
+  ['一方だ', 'keeps ~ing (one direction)', 'Verb dictionary form + 一方だ', '物価は上がる[[一方だ]]。', 'Prices just keep going up.'],
+  ['うえに', 'in addition to', 'Plain form + うえに', 'この店は安い[[うえに]]、おいしい。', 'This shop is cheap and on top of that delicious.'],
+  ['上で', 'after; in doing', 'Verb た-form + 上で', 'よく考えた[[上で]]決めます。', "I'll decide after thinking it over carefully."],
+  ['からこそ', 'precisely because', 'Plain form + からこそ', '君を信じている[[からこそ]]、厳しく言うんだ。', "It's precisely because I believe in you that I'm being strict."],
+  ['からには', 'now that, since', 'Plain form + からには', 'やると決めた[[からには]]、最後までやる。', "Now that I've decided to do it, I'll see it through."],
+  ['ざるを得ない', 'have no choice but to', 'Verb ない-stem + ざるを得ない', '社長の命令なら、従わ[[ざるを得ない]]。', "If it's the president's order, I have no choice but to obey."],
+  ['わけにはいかない', 'cannot afford to', 'Verb dictionary form + わけにはいかない', '大事な会議なので、休む[[わけにはいかない]]。', "It's an important meeting, so I can't take the day off."],
+  ['に限って', 'only when; of all times', 'Noun + に限って', '急いでいる時[[に限って]]、電車が遅れる。', 'The train is late precisely when I am in a hurry.'],
+  ['に限らず', 'not limited to', 'Noun + に限らず', 'この映画は子供[[に限らず]]、大人にも人気だ。', 'This movie is popular not only with kids but adults too.'],
+  ['にかかわらず', 'regardless of', 'Noun + にかかわらず', '年齢[[にかかわらず]]、誰でも参加できます。', 'Anyone can participate regardless of age.'],
+  ['にもかかわらず', 'despite', 'Plain form / Noun + にもかかわらず', '雨[[にもかかわらず]]、多くの人が集まった。', 'Despite the rain, many people gathered.'],
+  ['をはじめ', 'starting with, including', 'Noun + をはじめ', '東京[[をはじめ]]、大阪や京都でも公演する。', 'They will perform in Tokyo, as well as Osaka and Kyoto.'],
+  ['をもとに', 'based on', 'Noun + をもとに', '事実[[をもとに]]した映画です。', "It's a movie based on facts."],
+  ['に沿って', 'in line with, along', 'Noun + に沿って', '計画[[に沿って]]進めてください。', 'Please proceed according to the plan.'],
+  ['ことから', 'from the fact that', 'Plain form + ことから', '富士山が見える[[ことから]]、この町は富士見町と呼ばれる。', 'This town is called Fujimi because you can see Mt. Fuji.'],
+  ['ものだ', 'used to; should; it is natural that', 'Plain form + ものだ', '子供の頃はよくこの川で遊んだ[[ものだ]]。', 'I used to play in this river a lot as a child.'],
+  ['ものの', 'although', 'Plain form + ものの', '買った[[ものの]]、一度も使っていない。', "Although I bought it, I haven't used it once."],
+  ['どころか', 'far from; let alone', 'Plain form / Noun + どころか', '休む[[どころか]]、寝る時間もない。', "Far from resting, I don't even have time to sleep."],
+  ['次第', 'as soon as; depending on', 'Verb stem + 次第', '準備ができ[[次第]]、出発します。', "We'll depart as soon as we're ready."],
+  ['つつある', 'is in the process of', 'Verb stem + つつある', '景気は回復し[[つつある]]。', 'The economy is recovering.'],
+  ['に伴って', 'along with, as', 'Noun / Verb dict こと + に伴って', '人口の増加[[に伴って]]、問題も増えた。', 'Along with the population increase, problems also increased.'],
+  ['かねない', 'might (bad outcome)', 'Verb stem + かねない', 'そんな運転をしたら事故を起こし[[かねない]]。', 'Driving like that could cause an accident.'],
+  ['かねる', 'cannot (politely refuse)', 'Verb stem + かねる', 'そのご要望にはお応えし[[かねます]]。', 'We are unable to meet that request.'],
+  ['にすぎない', 'merely, nothing more than', 'Noun / Plain form + にすぎない', 'それは噂[[にすぎない]]。', "That's nothing more than a rumor."],
+  ['に越したことはない', "nothing is better than", 'Plain form + に越したことはない', '安全[[に越したことはない]]。', "Nothing beats being safe."],
+  ['ことだ', 'should (advice)', 'Verb dict / ない-form + ことだ', '合格したければ、毎日勉強する[[ことだ]]。', 'If you want to pass, you should study every day.'],
+  ['に決まっている', 'surely, certainly', 'Plain form + に決まっている', 'そんな話はうそ[[に決まっている]]。', "That story is surely a lie."],
+  ['とは限らない', 'not necessarily', 'Plain form + とは限らない', '高い物がいい物[[とは限らない]]。', "Expensive things aren't necessarily good things."],
+  ['たとたん', 'just as, the moment', 'Verb た-form + とたん', '家を出[[たとたん]]、雨が降り出した。', 'The moment I left home, it started raining.'],
+];
+
+const N1: Row[] = [
+  ['や否や', 'as soon as', 'Verb dictionary form + や否や', 'ベルが鳴る[[や否や]]、学生たちは教室を飛び出した。', 'As soon as the bell rang, the students rushed out.'],
+  ['が早いか', 'no sooner than', 'Verb dict / た-form + が早いか', '彼は家に帰る[[が早いか]]、ゲームを始めた。', 'No sooner had he got home than he started gaming.'],
+  ['をもって', 'by means of; as of', 'Noun + をもって', '本日[[をもって]]、営業を終了いたします。', 'As of today, we will close our business.'],
+  ['をよそに', 'ignoring, despite', 'Noun + をよそに', '親の心配[[をよそに]]、彼は一人で旅に出た。', 'Ignoring his parents\' worries, he went traveling alone.'],
+  ['ならでは', 'unique to', 'Noun + ならではの', 'これは京都[[ならでは]]の景色だ。', 'This is scenery you can only see in Kyoto.'],
+  ['にひきかえ', 'in contrast to', 'Noun + にひきかえ', '兄[[にひきかえ]]、弟はとても真面目だ。', 'In contrast to his older brother, the younger is very serious.'],
+  ['までもない', 'needless to', 'Verb dictionary form + までもない', '言う[[までもない]]が、遅刻は厳禁だ。', 'Needless to say, lateness is strictly forbidden.'],
+  ['きらいがある', 'have a tendency to (bad)', 'Verb dict / Noun の + きらいがある', '彼は物事を大げさに言う[[きらいがある]]。', 'He has a tendency to exaggerate things.'],
+  ['ずにはいられない', "can't help but", 'Verb ない-stem + ずにはいられない', 'その話を聞いて、泣か[[ずにはいられなかった]]。', "Hearing that story, I couldn't help crying."],
+  ['を禁じ得ない', 'cannot help feeling', 'Noun + を禁じ得ない', '被害者には同情[[を禁じ得ない]]。', 'I cannot help feeling sympathy for the victims.'],
+  ['べく', 'in order to', 'Verb dictionary form + べく', '夢を実現す[[べく]]、毎日努力している。', 'I work hard every day in order to realize my dream.'],
+  ['んばかりに', 'as if about to', 'Verb ない-stem + んばかりに', '彼女は泣き出さ[[んばかりに]]訴えた。', 'She pleaded as if she were about to burst into tears.'],
+  ['ともなると', 'when it comes to', 'Noun + ともなると', '社長[[ともなると]]、責任も重い。', 'When it comes to being president, the responsibility is heavy too.'],
+  ['といえども', 'even though, although', 'Noun / Plain form + といえども', '子供[[といえども]]、ルールは守らなければならない。', 'Even children must follow the rules.'],
+  ['とあって', 'because (special circumstances)', 'Noun / Plain form + とあって', '連休[[とあって]]、観光地はどこも混んでいる。', 'Because it\'s a long weekend, tourist spots are crowded everywhere.'],
+  ['ではあるまいし', "it's not as if", 'Noun + ではあるまいし', '子供[[ではあるまいし]]、自分でやりなさい。', "You're not a child, so do it yourself."],
+  ['いかんによらず', 'regardless of', 'Noun の + いかんによらず', '理由の[[いかんによらず]]、欠席は認めません。', 'Regardless of the reason, absences will not be accepted.'],
+  ['に即して', 'in accordance with', 'Noun + に即して', '事実[[に即して]]判断すべきだ。', 'We should judge in accordance with the facts.'],
+  ['に足る', 'worthy of', 'Verb dictionary form + に足る', '彼は信頼する[[に足る]]人物だ。', 'He is a person worthy of trust.'],
+  ['にたえない', 'unbearable to; deeply', 'Verb dictionary form + にたえない', 'その番組は見る[[にたえない]]内容だった。', 'That program was unbearable to watch.'],
+  ['を皮切りに', 'starting with', 'Noun + を皮切りに', '東京公演[[を皮切りに]]、全国ツアーが始まる。', 'Starting with a Tokyo show, the national tour begins.'],
+  ['すら', 'even', 'Noun + すら', '忙しくて、食事をする時間[[すら]]ない。', "I'm so busy I don't even have time to eat."],
+  ['なり', 'as soon as', 'Verb dictionary form + なり', '彼は部屋に入る[[なり]]、ベッドに倒れ込んだ。', 'As soon as he entered the room, he collapsed onto the bed.'],
+  ['ながらも', 'although, while', 'Verb stem / Adj + ながらも', '狭い[[ながらも]]、快適な部屋だ。', 'Although small, it is a comfortable room.'],
+  ['ものを', "if only (regret/blame)", 'Plain form + ものを', '言ってくれれば手伝った[[ものを]]。', 'If only you had told me, I would have helped.'],
+  ['とはいえ', 'that said, although', 'Plain form / Noun + とはいえ', '春[[とはいえ]]、まだ寒い。', "Although it's spring, it's still cold."],
+  ['に至っては', 'as for (extreme case)', 'Noun + に至っては', '弟[[に至っては]]、一度も手伝わなかった。', "As for my brother, he never helped even once."],
+  ['かたわら', 'while also (side activity)', 'Verb dict / Noun の + かたわら', '彼は会社で働く[[かたわら]]、小説を書いている。', 'While working at a company, he also writes novels.'],
+  ['が最後', 'once ~ (then it is hopeless)', 'Verb た-form + が最後', 'あの人に話した[[が最後]]、皆に知られてしまう。', "Once you tell that person, everyone will find out."],
+  ['極まりない', 'extremely', 'な-adj + 極まりない', '彼の態度は失礼[[極まりない]]。', 'His attitude is extremely rude.'],
+];
+
+const toPoints = (level: number, rows: Row[]): GrammarPoint[] =>
+  rows.map(([pattern, meaning, formation, example, translation], i) => ({
+    id: `g${level}-${i + 1}`,
+    level,
+    pattern,
+    meaning,
+    formation,
+    example,
+    translation,
+  }));
+
+export const GRAMMAR: GrammarPoint[] = [
+  ...toPoints(5, N5),
+  ...toPoints(4, N4),
+  ...toPoints(3, N3),
+  ...toPoints(2, N2),
+  ...toPoints(1, N1),
+];
+export const grammarById = new Map(GRAMMAR.map((g) => [g.id, g]));
+
+/** Splits an example into [before, target, after] around the [[ ]] marker. */
+export function clozeParts(example: string): [string, string, string] {
+  const m = example.match(/^(.*)\[\[(.+?)\]\](.*)$/);
+  if (!m) return [example, '', ''];
+  return [m[1], m[2], m[3]];
+}
+export const plainExample = (example: string) => example.replace(/\[\[|\]\]/g, '');

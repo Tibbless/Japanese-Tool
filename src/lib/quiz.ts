@@ -1,0 +1,138 @@
+// Builds checkpoint / exam / practice questions from study items.
+import type { Content, Kanji, Unit, Vocab } from './data';
+import { splitForms } from './data';
+import { GRAMMAR, grammarById, clozeParts, type GrammarPoint } from '../data/grammar';
+import { KANA_GROUPS, ALL_KANA, type KanaChar } from '../data/kana';
+import { hasKanji, sample, shuffle } from './japanese';
+
+export interface Question {
+  id: string;
+  instruction: string;
+  main: string; // big prompt text ('' when audio-only)
+  sub?: string;
+  audio?: string; // text to speak (auto-played for listening questions)
+  kind: 'choice' | 'type';
+  options?: string[];
+  answer?: number;
+  accept?: string[]; // accepted typed answers
+  input?: 'kana' | 'romaji' | 'english';
+  reveal: string; // shown after answering
+  card?: string; // SRS card id this question exercises
+  skill: 'kana' | 'vocab' | 'kanji' | 'grammar' | 'listening';
+}
+
+const meaningOf = (v: Vocab) => v.m.split(/[,;]/).slice(0, 3).join(', ');
+const distinct = (correct: string, pool: string[], n = 3) => sample([...new Set(pool.filter((p) => p && p !== correct))], n);
+const choice = (correct: string, wrong: string[]) => {
+  const options = shuffle([correct, ...wrong]);
+  return { options, answer: options.indexOf(correct) };
+};
+
+export function kanaQuestion(k: KanaChar, pool: KanaChar[] = ALL_KANA, typed = true): Question {
+  const base = { id: `kana:${k.kana}`, main: k.kana, audio: k.kana, reveal: `${k.kana} = ${k.romaji}`, card: `kana:${k.kana}:read`, skill: 'kana' as const };
+  if (typed) return { ...base, instruction: 'Type the romaji for this kana', kind: 'type', accept: [k.romaji, ...(k.alt ?? [])], input: 'romaji' };
+  const { options, answer } = choice(k.romaji, distinct(k.romaji, pool.map((p) => p.romaji)));
+  return { ...base, instruction: 'Which sound is this?', kind: 'choice', options, answer };
+}
+
+export function kanaListenQuestion(k: KanaChar, pool: KanaChar[]): Question {
+  const { options, answer } = choice(k.kana, distinct(k.kana, pool.map((p) => p.kana)));
+  return { id: `kana-l:${k.kana}`, instruction: 'Listen and pick the kana', main: '', audio: k.kana, kind: 'choice', options, answer, reveal: `${k.kana} (${k.romaji})`, skill: 'listening' };
+}
+
+export function vocabQuestions(v: Vocab, pool: Vocab[]): Question[] {
+  const qs: Question[] = [];
+  const m = meaningOf(v);
+  const form = splitForms(v.w)[0];
+  const reading = splitForms(v.r)[0];
+  const others = pool.filter((p) => p.id !== v.id);
+  const reveal = `${form}${form !== reading ? `【${reading}】` : ''}: ${m}`;
+  {
+    const { options, answer } = choice(m, distinct(m, others.map(meaningOf)));
+    qs.push({ id: `vm:${v.id}`, instruction: 'What does this word mean?', main: form, audio: reading, kind: 'choice', options, answer, reveal, card: `vocab:${v.id}:meaning`, skill: 'vocab' });
+  }
+  if (hasKanji(form)) {
+    qs.push({ id: `vr:${v.id}`, instruction: 'Type the reading in hiragana', main: form, sub: m, kind: 'type', accept: splitForms(v.r), input: 'kana', reveal, card: `vocab:${v.id}:reading`, skill: 'kanji' });
+  }
+  {
+    const { options, answer } = choice(form, distinct(form, others.map((o) => splitForms(o.w)[0])));
+    qs.push({ id: `vw:${v.id}`, instruction: 'Which word means…', main: m, kind: 'choice', options, answer, reveal, card: `vocab:${v.id}:meaning`, skill: 'vocab' });
+  }
+  {
+    const { options, answer } = choice(m, distinct(m, others.map(meaningOf)));
+    qs.push({ id: `vl:${v.id}`, instruction: 'Listen. What does it mean?', main: '', audio: reading, kind: 'choice', options, answer, reveal, skill: 'listening' });
+  }
+  return qs;
+}
+
+export function kanjiQuestions(k: Kanji, pool: Kanji[]): Question[] {
+  const others = pool.filter((p) => p.c !== k.c);
+  const m = k.m.slice(0, 2).join(', ');
+  const reveal = `${k.c}: ${k.m.slice(0, 3).join(', ')} · ${[...k.on, ...k.kun].slice(0, 4).join('、')}`;
+  const qs: Question[] = [];
+  {
+    const { options, answer } = choice(m, distinct(m, others.map((o) => o.m.slice(0, 2).join(', '))));
+    qs.push({ id: `km:${k.c}`, instruction: 'What does this kanji mean?', main: k.c, kind: 'choice', options, answer, reveal, card: `kanji:${k.c}:meaning`, skill: 'kanji' });
+  }
+  const rd = (k.on[0] ?? k.kun[0]?.replace(/\..*/, '').replace(/-/g, ''));
+  if (rd) {
+    const { options, answer } = choice(rd, distinct(rd, others.map((o) => o.on[0] ?? o.kun[0]?.replace(/\..*/, '').replace(/-/g, '') ?? '')));
+    qs.push({ id: `kr:${k.c}`, instruction: 'Which is a reading of this kanji?', main: k.c, kind: 'choice', options, answer, reveal, skill: 'kanji' });
+  }
+  return qs;
+}
+
+export function grammarQuestion(g: GrammarPoint, pool: GrammarPoint[] = GRAMMAR): Question {
+  const [before, target, after] = clozeParts(g.example);
+  const near = pool.filter((p) => p.id !== g.id && Math.abs(p.level - g.level) <= 1);
+  const { options, answer } = choice(target, distinct(target, near.map((p) => clozeParts(p.example)[1])));
+  return {
+    id: `g:${g.id}`, instruction: 'Fill in the blank', main: `${before}＿＿${after}`, sub: g.translation, kind: 'choice', options, answer,
+    reveal: `${g.pattern}: ${g.meaning}`, card: `grammar:${g.id}:cloze`, skill: 'grammar',
+  };
+}
+
+/** Checkpoint for one unit: covers every item once, plus a few listening items. */
+export function unitCheckpoint(c: Content, u: Unit): Question[] {
+  if (u.kind === 'kana') {
+    const chars = KANA_GROUPS.filter((g) => u.kana?.includes(g.id)).flatMap((g) => g.chars);
+    return shuffle([...chars.map((k, i) => kanaQuestion(k, chars, i % 2 === 0)), ...sample(chars, 5).map((k) => kanaListenQuestion(k, chars))]);
+  }
+  const levelVocab = [...c.vocab.values()].filter((v) => v.l === u.level);
+  const levelKanji = [...c.kanji.values()].filter((k) => k.l === u.level);
+  const qs: Question[] = [];
+  for (const id of u.vocab) {
+    const v = c.vocab.get(id);
+    if (v) qs.push(sample(vocabQuestions(v, levelVocab), 1)[0]);
+  }
+  for (const ch of u.kanji) {
+    const k = c.kanji.get(ch);
+    if (k) qs.push(sample(kanjiQuestions(k, levelKanji), 1)[0]);
+  }
+  for (const g of u.grammar) {
+    const gp = grammarById.get(g);
+    if (gp) qs.push(grammarQuestion(gp));
+  }
+  return shuffle(qs).slice(0, 30);
+}
+
+/** Milestone exam for a whole level: a balanced sample across skills. */
+export function levelExam(c: Content, level: number): Question[] {
+  if (level === 6) {
+    return shuffle([...sample(ALL_KANA, 30).map((k, i) => kanaQuestion(k, ALL_KANA, i % 3 !== 0)), ...sample(ALL_KANA, 10).map((k) => kanaListenQuestion(k, ALL_KANA))]);
+  }
+  const vocab = [...c.vocab.values()].filter((v) => v.l === level);
+  const kanji = [...c.kanji.values()].filter((k) => k.l === level);
+  const grammar = GRAMMAR.filter((g) => g.level === level);
+  const vq = sample(vocab, 30).map((v) => vocabQuestions(v, vocab));
+  return shuffle([
+    ...vq.slice(0, 12).map((q) => q[0]),
+    ...vq.slice(12, 20).map((q) => q.find((x) => x.input === 'kana') ?? q[0]),
+    ...vq.slice(20, 30).map((q) => q.find((x) => x.skill === 'listening')!),
+    ...sample(kanji, 10).map((k) => sample(kanjiQuestions(k, kanji), 1)[0]),
+    ...sample(grammar, 10).map((g) => grammarQuestion(g)),
+  ]);
+}
+
+export const PASS_UNIT = 80;
+export const PASS_EXAM = 75;
