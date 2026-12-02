@@ -6,8 +6,10 @@ import { buildMock, mockSpec, scoreMock, type MockSection, type MockResult } fro
 import { Marked } from '../components/QuizRunner';
 import { Ruby } from '../components/Ruby';
 import { speak, stopSpeaking } from '../lib/speech';
+import { useStrandTimer } from '../lib/activity';
 
 export default function Mock() {
+  useStrandTimer('study');
   const { content, error } = useContent();
   if (error) return <p className="error page">{error}</p>;
   if (!content) return <p className="page">Loading…</p>;

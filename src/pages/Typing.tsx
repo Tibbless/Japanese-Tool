@@ -6,6 +6,7 @@ import { GRAMMAR, plainExample } from '../data/grammar';
 import { splitForms, LEVEL_NAMES, type Vocab } from '../lib/data';
 import { imeConvert, normJa, normKana, sample } from '../lib/japanese';
 import { speak } from '../lib/speech';
+import { useStrandTimer } from '../lib/activity';
 
 type Drill = 'kana' | 'words' | 'listen' | 'sentences';
 interface Item { show: string; sub?: string; audio?: string; accept: string[] }
@@ -19,6 +20,7 @@ const DRILLS: [Drill, string, string][] = [
 const ROUND_SECONDS = 60;
 
 export default function Typing() {
+  useStrandTimer('fluency');
   const [drill, setDrill] = useState<Drill | null>(null);
   const [level, setLevel] = useState<number | null>(null);
   const my = useLevel();

@@ -6,10 +6,12 @@ import { splitForms, LEVEL_NAMES } from '../lib/data';
 import { listen, recognitionAvailable, speak } from '../lib/speech';
 import { sample, similarity, toHiragana } from '../lib/japanese';
 import { Ruby, spokenForm, stripFurigana } from '../components/Ruby';
+import { useStrandTimer } from '../lib/activity';
 
 interface Target { text: string; reading?: string; en: string; ruby?: string; credit?: string }
 
 export default function Speaking() {
+  useStrandTimer('output');
   const { content } = useContent();
   const my = useLevel();
   const [level, setLevel] = useState<number | null>(null);

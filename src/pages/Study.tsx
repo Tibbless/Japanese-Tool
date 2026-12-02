@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useContent, pendingItems, sectionsOf, sectionItems, isLearned, type Item } from '../lib/progress';
+import { useContent, pendingItems, sectionsOf, sectionItems, isLearned, type Item, currentUnit } from '../lib/progress';
 import { useStore, todayKey } from '../lib/store';
 import { dailyPlan, buildReviewQueue, interleave, forecast, sustainableNewPerDay } from '../lib/planner';
 import { Rating, isLeech, type Grade } from '../lib/srs';
@@ -130,7 +130,7 @@ function Summary({ content, stats, sessionMs, msBefore, onMoreReviews, onMoreNew
   const active = ((day?.ms ?? 0) - msBefore) / 60000;
   const remaining = buildReviewQueue(store.cards);
   const pending = pendingItems(content, store.units, store.exams, store.cards, 10);
-  const target = sustainableNewPerDay(store.settings, store.timing);
+  const target = sustainableNewPerDay(store.settings, store.timing, currentUnit(content, store.units, store.exams).level);
   const learnedToday = day?.learned ?? 0;
   const tomorrow = forecast(store.cards, 2)[1];
   const blocked = pending.length === 0 ? content.order.find((u) => u.kind !== 'exam' && !store.units[u.id]?.passed) : undefined;

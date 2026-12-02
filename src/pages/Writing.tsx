@@ -5,10 +5,12 @@ import { KANA_GROUPS } from '../data/kana';
 import { DrawPad, StrokeOrder } from '../components/Strokes';
 import { LEVEL_NAMES } from '../lib/data';
 import { sample } from '../lib/japanese';
+import { useStrandTimer } from '../lib/activity';
 
 type Tab = 'hiragana' | 'katakana' | 'kanji';
 
 export default function Writing() {
+  useStrandTimer('study');
   const [tab, setTab] = useState<Tab>('hiragana');
   return (
     <div className="page">

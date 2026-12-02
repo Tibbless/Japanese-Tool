@@ -19,8 +19,17 @@ export interface DayLog {
   reviews: number; correct: number; learned: number; xp: number; speak: number; write: number; type: number;
   rv: number; // reviews of cards in long-term (review) state: used to measure true retention
   rvPass: number;
-  ms: number; // active study time
+  ms: number; // active study time (reviews and new items)
+  st?: Partial<Record<Strand, number>>; // active time per strand, ms (reviews count as 'study' via ms)
 }
+
+/**
+ * Paul Nation's four strands: a well-rounded course spends time on all four.
+ * study = language-focused learning (reviews, lessons, drills); input = reading & listening for meaning;
+ * output = speaking & writing to communicate; fluency = doing easy things fast.
+ */
+export type Strand = 'study' | 'input' | 'output' | 'fluency';
+export type Balance = 'exam' | 'balanced' | 'immersion';
 
 export interface Settings {
   name: string;
@@ -38,6 +47,7 @@ export interface Settings {
   smartFurigana: boolean; // hide furigana on words whose reading you know
   easyDays: number[]; // workload weight per weekday (0 = Sunday): 1 normal, 0.5 reduced, 0.1 minimum
   vacation?: number; // start time while vacation mode is on
+  balance: Balance; // how the daily time is split between the four strands
 }
 
 /** Running averages of how long things take, used to plan sessions that fit the time budget. */
@@ -58,6 +68,9 @@ interface StoreState {
   readings: { id: string; level: number; title: string; at: number; score?: number }[];
   mocks: MockResult[];
   mined: Record<string, MinedWord>; // JMdict id → word added from reading
+  feed: { seen: string[]; understood: number; total: number; listened: number }; // input feed: Tatoeba ids recently shown
+  compositions: { prompt: string; text: string; at: number }[];
+  speed: { at: number; cpm: number; chars: number; level: number }[]; // timed reading results
 
   updateSettings: (s: Partial<Settings>) => void;
   markSection: (unitId: string, section: string) => void;
@@ -68,6 +81,8 @@ interface StoreState {
   seedCards: (ids: string[], grade: Grade) => void;
   gradeCard: (id: string, grade: Grade, ms?: number) => void;
   dropCard: (id: string) => void;
+  /** Adds active time to a strand for today. */
+  addStrandTime: (strand: Strand, ms: number) => void;
   logActivity: (k: keyof DayLog, n?: number) => void;
   setNote: (key: string, text: string) => void;
   markLesson: (id: string) => void;
@@ -77,6 +92,9 @@ interface StoreState {
   addMock: (r: MockResult) => void;
   /** Adds any dictionary word to reviews, with the sentence it was met in (sentence mining). */
   mineWord: (e: JmEntry, sentence?: string, surface?: string) => void;
+  feedDone: (tid: string, understood: boolean, listened: boolean) => void;
+  saveComposition: (prompt: string, text: string) => void;
+  addSpeed: (r: { cpm: number; chars: number; level: number }) => void;
   importState: (json: string) => void;
   /** Covers missed days with streak freezes (or vacation); returns the days covered. */
   applyFreezes: () => string[];
@@ -95,10 +113,10 @@ const defaults = {
   settings: {
     name: '', dailyMinutes: 20, maxNewPerDay: 15, retention: 0.9, handwriting: true,
     voiceURI: '', speechRate: 0.9, showFurigana: true, autoSpeak: true, reviewTyping: true,
-    easyDays: [1, 1, 1, 1, 1, 1, 1], smartFurigana: true,
+    easyDays: [1, 1, 1, 1, 1, 1, 1], smartFurigana: true, balance: 'balanced',
   } as Settings,
   timing: { secPerReview: 9, secPerNew: 35, samplesReview: 0, samplesNew: 0 } as Timing,
-  units: {}, exams: {}, cards: {}, revlog: {}, streakFreeze: { have: 0, frozen: [] as string[] }, days: {}, notes: {}, lessons: {}, readings: [], mocks: [] as MockResult[], mined: {} as Record<string, MinedWord>,
+  units: {}, exams: {}, cards: {}, revlog: {}, streakFreeze: { have: 0, frozen: [] as string[] }, days: {}, notes: {}, lessons: {}, readings: [], mocks: [] as MockResult[], mined: {} as Record<string, MinedWord>, feed: { seen: [] as string[], understood: 0, total: 0, listened: 0 }, compositions: [] as { prompt: string; text: string; at: number }[], speed: [] as { at: number; cpm: number; chars: number; level: number }[],
   practice: { best: {}, misses: {}, answered: 0 },
 };
 
@@ -259,6 +277,12 @@ export const useStore = create<StoreState>()(
         /** Removes a card that no longer applies (e.g. a reading card for a word now written in kana). */
         dropCard: (id) => { const cards = { ...get().cards }; delete cards[id]; set({ cards }); },
         logActivity: (k, n = 1) => set(dayWith({ [k]: n })),
+        addStrandTime: (strand, ms) => {
+          const key = todayKey();
+          const day = { ...emptyDay(), ...get().days[key] };
+          day.st = { ...day.st, [strand]: (day.st?.[strand] ?? 0) + ms };
+          set({ days: { ...get().days, [key]: day } });
+        },
         setNote: (key, text) => set({ notes: { ...get().notes, [key]: text } }),
         practiceAnswer: (item, ok) => {
           const p = get().practice;
@@ -281,6 +305,12 @@ export const useStore = create<StoreState>()(
           set({ mined: { ...get().mined, [e.id]: word } });
           get().addCards(/[一-龯㐀-䶿々]/.test(w) ? [`word:${e.id}:meaning`, `word:${e.id}:reading`] : [`word:${e.id}:meaning`]);
         },
+        feedDone: (tid, understood, listened) => {
+          const f = get().feed;
+          set({ feed: { seen: [...f.seen.filter((x) => x !== tid), tid].slice(-3000), understood: f.understood + (understood ? 1 : 0), total: f.total + 1, listened: f.listened + (listened ? 1 : 0) }, ...dayWith({}, understood ? 2 : 1) });
+        },
+        saveComposition: (prompt, text) => set({ compositions: [{ prompt, text, at: Date.now() }, ...get().compositions].slice(0, 100), ...dayWith({ write: 1 }, Math.min(30, Math.round(text.length / 20))) }),
+        addSpeed: (r) => set({ speed: [{ ...r, at: Date.now() }, ...get().speed].slice(0, 200), ...dayWith({}, 5) }),
         addMock: (r) => set({ mocks: [r, ...get().mocks].slice(0, 100), ...dayWith({}, r.passed ? 100 : 30) }),
         addReading: (r) => set({ readings: [{ ...r, at: Date.now() }, ...get().readings].slice(0, 200) }),
         importState: (json) => {
@@ -353,12 +383,12 @@ export const useStore = create<StoreState>()(
         return p;
       },
       partialize: (s) => ({
-        settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, revlog: s.revlog, streakFreeze: s.streakFreeze, days: s.days, notes: s.notes, lessons: s.lessons, practice: s.practice, readings: s.readings, mocks: s.mocks, mined: s.mined,
+        settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, revlog: s.revlog, streakFreeze: s.streakFreeze, days: s.days, notes: s.notes, lessons: s.lessons, practice: s.practice, readings: s.readings, mocks: s.mocks, mined: s.mined, feed: s.feed, compositions: s.compositions, speed: s.speed,
       }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<StoreState>;
         setPersonalWeights(p.settings?.fsrsWeights);
-        return { ...current, ...p, settings: { ...current.settings, ...p.settings }, timing: { ...current.timing, ...p.timing }, practice: { ...current.practice, ...p.practice }, streakFreeze: { ...current.streakFreeze, ...p.streakFreeze } };
+        return { ...current, ...p, settings: { ...current.settings, ...p.settings }, timing: { ...current.timing, ...p.timing }, practice: { ...current.practice, ...p.practice }, streakFreeze: { ...current.streakFreeze, ...p.streakFreeze }, feed: { ...current.feed, ...p.feed } };
       },
     },
   ),
@@ -369,7 +399,7 @@ export function exportState() {
   return JSON.stringify({
     app: 'nihongo-path',
     exportedAt: new Date().toISOString(),
-    state: { settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, revlog: s.revlog, streakFreeze: s.streakFreeze, days: s.days, notes: s.notes, lessons: s.lessons, practice: s.practice, readings: s.readings, mocks: s.mocks, mined: s.mined },
+    state: { settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, revlog: s.revlog, streakFreeze: s.streakFreeze, days: s.days, notes: s.notes, lessons: s.lessons, practice: s.practice, readings: s.readings, mocks: s.mocks, mined: s.mined, feed: s.feed, compositions: s.compositions, speed: s.speed },
   });
 }
 

@@ -236,6 +236,43 @@ const homophone: Gen = (c) => {
   const { options, answer } = choice(splitForms(v.w)[0], others);
   return { id: `ph:${v.id}`, label: 'Same sound', instruction: `${r}: which spelling means "${m3(v)}"?`, main: r, kind: 'choice', options, answer, audio: r, reveal: `${v.w} = ${v.m}`, skill: 'kanji', item: `vocab:${v.id}`, rule: 'Same sound, different kanji: the kanji carry the meaning that speech leaves ambiguous.' };
 };
+/** Pitch accent as ‾high / _low per mora, with a following が (0 flat, 1 high first, n = drop after the n-th mora). */
+const pitchWord = (r0: string, a: number) => {
+  const r = `${r0}が`; // the particle shows the difference between flat [0] and a drop at the very end [n]
+  const mo = r.match(/.[ゃゅょぁぃぅぇぉ]?/g) ?? [];
+  const hi = (i: number) => (a === 1 ? i === 0 : i > 0 && (a === 0 || i < a));
+  return mo.map((m, i) => (hi(i) ? `‾${m}` : `_${m}`)).join('');
+};
+/** Same sound, different pitch (箸 はし vs 橋 はし): hear one and pick it. Trains the ear for pitch accent. */
+const pitch: Gen = (c) => {
+  const accentOf = (id: string) => { const a = c.content.dict.get(id)?.a; return a ? Number(a.split(',')[0]) : null; };
+  for (let tries = 0; tries < 20; tries++) {
+    // nouns with a single reading (a voice reading 四 as よん, not し, would give the wrong answer; 〜が needs a noun)
+    const ok = (o: Vocab) => hasKanji(o.w) && !/[～〜]/.test(o.w) && !o.c && !o.ar?.length && !/[;；]/.test(o.r) && !/^[一二三四五六七八九十百千万]$/.test(o.w);
+    const v = pick(vocabPool(c));
+    if (!v || !ok(v)) continue;
+    const r = splitForms(v.r)[0];
+    const a = accentOf(v.id);
+    if (a === null) continue;
+    // one word per accent pattern: words that also share the pitch can't be told apart by ear
+    const byAccent = new Map<number, Vocab>([[a, v]]);
+    for (const o of c.content.byReading.get(r) ?? []) {
+      const oa = accentOf(o.id);
+      if (oa !== null && !byAccent.has(oa) && ok(o) && splitForms(o.r)[0] === r) byAccent.set(oa, o);
+    }
+    if (byAccent.size < 2) continue;
+    const opts = [...byAccent.values()].slice(0, 4);
+    const label = (o: Vocab) => `${splitForms(o.w)[0]} (${m1(o)})`;
+    const { options, answer } = choice(label(v), opts.filter((o) => o !== v).map(label));
+    const shapes = opts.map((o) => `${splitForms(o.w)[0]} ${pitchWord(r, accentOf(o.id)!)} [${accentOf(o.id)}]`).join(' · ');
+    return {
+      id: `pa:${v.id}`, label: 'Pitch accent', instruction: `Listen: which ${r}(が) is it? Same sounds, different pitch.`, main: '', kind: 'choice', options, answer,
+      audio: `${splitForms(v.w)[0]}が`, reveal: `${label(v)} · ${shapes}`, skill: 'listening', item: `vocab:${v.id}`,
+      rule: 'Spoken with が after it, because some pairs differ only there. Tokyo pitch: ‾ high, _ low; [0] stays high into the particle, [1] drops after the first mora, [n] after the n-th. Text-to-speech voices are usually right on common words, but not always.',
+    };
+  }
+  return null;
+};
 const antonym: Gen = (c) => {
   const pool = vocabPool(c).flatMap((v) => (c.content.dict.get(v.id)?.s ?? []).filter((s) => s[5]).map((s) => ({ v, ant: s[5]!.split('|')[0].split('・')[0] })));
   if (!pool.length) return null;
@@ -402,6 +439,7 @@ export const GENERATORS: Record<string, { gen: Gen; weight: number; name: string
   sound: { gen: soundGuess, weight: 0.5, name: 'Guess from the sound part' },
   kanji: { gen: kanjiQ, weight: 1, name: 'Kanji' },
   lookalike: { gen: lookalike, weight: 0.8, name: 'Look-alike kanji' },
+  pitch: { gen: pitch, weight: 0.6, name: 'Pitch accent (listening)' },
   vocab: { gen: vocabQ, weight: 1.5, name: 'Vocabulary' },
   grammar: { gen: grammarQ, weight: 2, name: 'Grammar' },
   number: { gen: numberQ, weight: 1.2, name: 'Numbers & counters' },

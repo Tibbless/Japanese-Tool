@@ -5,6 +5,7 @@ import { conjugate, FORM_LABELS, type ConjForm } from '../lib/conjugate';
 import { splitForms, LEVEL_NAMES, type Vocab } from '../lib/data';
 import { imeConvert, normKana, sample } from '../lib/japanese';
 import { speak } from '../lib/speech';
+import { useStrandTimer } from '../lib/activity';
 
 type Source = 'learned' | number;
 interface Q { v: Vocab; f: ConjForm; kind: string; note: string }
@@ -13,6 +14,7 @@ const VERB_KEYS = Object.keys(FORM_LABELS);
 const ADJ_KEYS = ['negative', 'past', 'pastneg', 'te', 'adverb', 'ba', 'tara', 'sou', 'sa', 'noun'];
 
 export default function Conjugation() {
+  useStrandTimer('study');
   const { content } = useContent();
   const level = Math.min(5, useLevel());
   const cards = useStore((s) => s.cards);

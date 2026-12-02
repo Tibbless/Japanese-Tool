@@ -59,11 +59,15 @@ The **Today** button is the main way to study. It builds one session that fits y
 | **Kanji** | 2,211 JLPT kanji with components from KanjiVG: the meaning part, the **sound part** and its sound family (e.g. 青 → 晴 清 静 精 請, all せい), kanji that use it as a part, look-alikes to avoid, and its readings grouped with the words that use them. |
 | **Kana** | Every kana with stroke order, a mnemonic, and the kanji it descended from (あ ← 安, カ ← 加). |
 | **Conjugation** | An engine driven by JMdict's verb classes covers all forms (ます, て, ない, potential, passive, causative, causative-passive, conditionals…), with rules explained. Conjugation tables on every verb and adjective, a drill page, and conjugation cards in your reviews. |
-| **Practice** | Endless extra practice generated from what you've studied (optionally stretching into upcoming units), in 21 formats: sentence meaning, listening, dictation, kanji readings in context, missing word, particles, sentence building, match pairs, true/false, same-sound kanji, look-alike kanji (未/末, 待/持, and words with one kanji swapped), opposites, transitive/intransitive pairs, conjugation with trap answers, typed conjugation, guessing readings from sound parts, kanji, vocabulary, grammar, numbers & counters (prices, dates, times, counters with all their sound changes), and number listening. Modes: **Daily mix** (3 hearts, combo multiplier), **Speed round** (60 s), **Weak spots** (your practice misses plus fragile review cards), focused sets for sentences, grammar, kanji, listening and numbers, and a custom mix. Practice doesn't touch the review schedule; misses feed Weak spots until you get them right. |
+| **Practice** | Endless extra practice generated from what you've studied (optionally stretching into upcoming units), in 22 formats: sentence meaning, listening, dictation, kanji readings in context, missing word, particles, sentence building, match pairs, true/false, same-sound kanji, look-alike kanji (未/末, 待/持, and words with one kanji swapped), opposites, transitive/intransitive pairs, conjugation with trap answers, typed conjugation, guessing readings from sound parts, kanji, vocabulary, grammar, numbers & counters (prices, dates, times, counters with all their sound changes), number listening, and pitch accent by ear (花が vs 鼻が). Modes: **Daily mix** (3 hearts, combo multiplier), **Speed round** (60 s), **Weak spots** (your practice misses plus fragile review cards), focused sets for sentences, grammar, kanji, listening and numbers, and a custom mix. Practice doesn't touch the review schedule; misses feed Weak spots until you get them right. |
 | **Reading** | 10 graded passages from N5 to N1 (diary, email, essays, a news-style article, an editorial, a literary essay) with read-aloud, vocabulary and comprehension questions, or **paste any Japanese text**. A real morphological analyser (MeCab's IPADIC dictionary, via Lindera in WebAssembly) splits the text, and the full **JMdict (~217,000 entries)** explains every word, not just the JLPT lists. Tap any word for its reading, meaning and the form it's in: 辞めさせられた → causative + passive + past of 辞める, 書けます → potential of 書く, 3冊 → さんさつ, 田中 → surname. **Smart furigana** show readings only on words you don't know well yet, everywhere in the app. Each text shows the **% of its words you already know**, and its new words can be added to reviews before you read. Any word outside the study lists can be added too; it is then reviewed **with the sentence you found it in** (sentence mining). |
 | **Mock JLPT** | Timed tests for N5–N1 laid out like the real exam: 漢字読み (kanji reading in context, with long-vowel/っ/voicing traps), 表記 (orthography, with look-alike and same-sound kanji), 文脈規定 (word in context), grammar, reading (passages and sentences), and listening. Scored on the official scale with the real pass marks (N1 100, N2 90, N3 95, N4 90, N5 80 out of 180) and section minimums, with a review of every mistake. |
 | **Writing** | Stroke-order animation, tracing and writing from memory, with every stroke checked for shape, position and direction. Handwriting cards are added to reviews automatically. |
 | **Typing** | Timed drills: kana speed, word readings, dictation, full sentences with your OS Japanese keyboard. |
+| **Feed** | Read-or-listen stream of 26,000 real sentences (Tatoeba), ranked by how many of their words you know: all known (fluency), one new word (recommended) or two. Tap any word; add new ones to reviews with their sentence. |
+| **Conversation** | 12 model dialogues from N5 to N1 with notes on the social side (refusing politely, humble vs honorific, business register). Listen and read, then role-play either part by speaking or typing. |
+| **Composition** | 10 writing tasks from a self-introduction to a formal essay (です・ます and だ・である), with automatic checks and model answers. |
+| **Fluency** | Speed reading (characters per minute with a comprehension check) and the 4/3/2 talk with recording. |
 | **Speaking** | Shadowing real Tatoeba sentences and grammar examples with text-to-speech (normal and slow) and pronunciation scoring. |
 | **Dictionary** | Search kanji, words and grammar by English, romaji, kana or kanji; every connection in a card links back here. Beyond the study lists, the full JMdict is searched too, and any entry can be added to reviews. |
 
@@ -86,6 +90,24 @@ The core app and study data are small. The reader's analyser (17.7 MB of WebAsse
 - Text-to-speech uses your OS's Japanese voice (install one if none is listed in Settings).
 - Speech recognition (speaking drills) uses the browser's built-in engine: Chrome and Edge (which send audio to their cloud service), or Safari 17+. Everything else is fully local.
 
+## How it compares with college courses and language-learning research
+
+A college Japanese sequence (Genki → Quartet/Tobira, or Jorden's *Japanese: The Spoken Language*) gives roughly 150 contact hours a year plus homework, built around **model dialogues** practised until they can be performed, explicit grammar, weekly **kanji and vocabulary quizzes**, **compositions** (作文), role-plays and oral exams, and from the intermediate level on, content-based reading and discussion. The U.S. Foreign Service Institute puts Japanese in its hardest category: about **2,200 class hours** to professional proficiency, and estimates for N1 without a kanji background are often given as 3,000–4,800 hours. Time spent has to count.
+
+| Principle | Where it comes from | How the app applies it |
+|---|---|---|
+| **Four strands**: balance meaning-focused input, meaning-focused output, language-focused study and fluency practice | Paul Nation | The daily plan splits your time across the four (Settings → Balance), adjusted by level: beginners study more, advanced learners read more. Active time per strand is tracked and shown on the home page |
+| **Spaced retrieval practice**, the highest-utility study techniques | Dunlosky et al. (2013) | FSRS scheduling, typed/produced answers, personal memory model |
+| **Comprehensible input** at 95–98% known words | Hu & Nation; extensive reading (多読) | Read & listen **feed** of 26,000 real sentences ranked by how many of their words you know (one new word at a time); graded passages with coverage %; paste-any-text reader |
+| **Model conversations** practised until performed; culture as part of the language | Genki 会話, Jorden & Noda ("performed culture") | 12 dialogues N5→N1 (self-introduction, convenience store, inviting, doctor, job interview, phone call, reporting a mistake at work, a business negotiation, a seminar debate) with **role-play**: the app plays the other person, you say or type your lines from English cues |
+| **Pushed output**: producing language exposes gaps | Swain's output hypothesis; task-based teaching | Role-play, production cards, **compositions** with automatic checks (style consistency, likely typos, kanji you know but didn't use, target grammar) and model answers |
+| **Fluency development** with known material under time pressure | Nation's 4/3/2; speed reading | **Speed reading** of fully known text (characters/minute plus a comprehension check) and the **4/3/2 talk** (same talk three times, faster, recorded) |
+| **Shadowing** for bottom-up listening and pronunciation | Kadota | Shadowing page with pronunciation scoring |
+| **Pitch-accent perception training** beats mere exposure | Shport; HVPT research | Pitch drill: hear 花が or 鼻が and pick which, with the pattern shown |
+| Integrated skills: speak a topic, then write it | College courses | 4/3/2 topics are the composition topics |
+
+What a classroom still adds: a teacher who corrects meaning, not just form, and real conversation partners. The app's checks catch form; for open speaking and writing, a tutor or language exchange is the best complement.
+
 ## Ideas taken from other apps
 
 Before this round of changes we looked at what the best-regarded Japanese and SRS tools do better, and adopted the ideas that fit an offline app:
@@ -103,7 +125,7 @@ Before this round of changes we looked at what the best-regarded Japanese and SR
 ## Project layout
 
 ```
-scripts/build-data.mjs  regenerates public/data from the open datasets (npm run data runs both build scripts)
+scripts/build-data.mjs  regenerates public/data from the open datasets (npm run data runs all three build scripts)
 public/data/            kanji, vocabulary, dictionary detail, units, stroke data (generated, committed)
 src/data/grammar/       grammar points by level
 src/data/lessons/       Guide lessons by level
@@ -119,6 +141,9 @@ src/lib/morph.ts        turns analyser output into learner-sized words (form lab
 src/workers/parser.worker.ts  Lindera/IPADIC analyser and the full JMdict, off the main thread
 src/lib/reader.ts       reader tokens, smart furigana, coverage; instant word-list tokenizer used while the parser loads
 scripts/build-jmdict.mjs   builds public/data/jmdict.json (all of JMdict, compact)
+scripts/build-feed.mjs     builds public/data/feed.json (example sentences with the words in each, for the feed)
+src/data/dialogues.ts      model conversations; src/data/compositions.ts  writing tasks with model answers
+src/lib/composition.ts     composition checks; src/lib/activity.ts  active time per strand
 src/lib/feedback.ts     explanations for wrong answers
 src/lib/mock.ts         mock JLPT builder and scaled scoring
 src/pages/              one file per screen

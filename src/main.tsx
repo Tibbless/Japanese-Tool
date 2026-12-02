@@ -19,7 +19,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
     // Warm the offline cache with everything not needed for the first screen.
     const warm = () => {
       for (const load of [() => import('./pages/Guide'), () => import('./pages/Reading'), () => import('./pages/Writing'), () => import('./pages/Typing'),
-        () => import('./pages/Speaking'), () => import('./pages/Dictionary'), () => import('./pages/Settings'), () => import('./pages/Conjugation'), () => import('./pages/Practice'), () => import('./pages/Mock')]) load().catch(() => {});
+        () => import('./pages/Speaking'), () => import('./pages/Dictionary'), () => import('./pages/Settings'), () => import('./pages/Conjugation'), () => import('./pages/Practice'), () => import('./pages/Mock'), () => import('./pages/Feed'), () => import('./pages/Converse'), () => import('./pages/Compose'), () => import('./pages/Fluency')]) load().catch(() => {});
       // files loaded before the service worker took control: request them again so it caches them
       const seen = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => u.startsWith(location.origin));
       const data = ['kanji', 'vocab', 'units', ...[1, 2, 3, 4, 5].map((n) => `dict-${n}`), ...[1, 2, 3, 4, 5, 6].map((n) => `strokes-${n}`)].map((f) => `/data/${f}.json`);

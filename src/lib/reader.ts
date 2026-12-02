@@ -283,7 +283,7 @@ export function markupIndex(marked: string) {
 }
 
 /** The study-list word for a parsed word, when there is one (matched by spelling and reading). */
-function vocabFor(lex: Lexicon, w: MWord): Vocab | undefined {
+export function vocabFor(lex: Lexicon, w: MWord): Vocab | undefined {
   const readings = new Set([...(w.entries[0]?.readings ?? []), ...(w.reading && w.base === w.text ? [w.reading] : [])]);
   for (const key of [w.base, w.base.replace(/する$/, ''), w.text]) {
     const list = (lex.surfaces.get(key) ?? []).filter((e) => !e.v.id.startsWith('name:'));

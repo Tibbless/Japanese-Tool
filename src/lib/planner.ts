@@ -2,9 +2,9 @@
 // study time is spent where it buys the most long-term retention.
 import type { Content } from './data';
 import { KANA_GROUPS } from '../data/kana';
-import { pendingItems } from './progress';
+import { pendingItems, currentUnit } from './progress';
 import { itemOf, retrievability, State, type CardRec } from './srs';
-import { todayKey, dayWeight, type DayLog, type Settings, type Timing, type UnitProgress } from './store';
+import { todayKey, dayWeight, type DayLog, type Settings, type Timing, type UnitProgress, type Strand, type Balance } from './store';
 
 const DAY = 86400000;
 const startOfDay = (t = Date.now()) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
@@ -58,11 +58,28 @@ export function interleave(ids: string[]): string[] {
   return a;
 }
 
+/**
+ * How the daily time is split between Nation's four strands. Beginners need mostly language-focused
+ * study (there is little they can read or say yet); from N4 on, meaning-focused input grows toward the
+ * equal quarters Nation recommends, and immersion-heavy goes further. Exam-focused keeps most time on
+ * reviews and new material, the fastest way through the JLPT lists, at the cost of speaking and writing.
+ */
+export function strandShares(balance: Balance = 'balanced', level = 5): Record<Strand, number> {
+  const table: Record<Balance, Record<number, [number, number, number, number]>> = {
+    //            study input output fluency
+    balanced:  { 6: [0.8, 0.1, 0.05, 0.05], 5: [0.55, 0.2, 0.15, 0.1], 4: [0.45, 0.25, 0.15, 0.15], 3: [0.35, 0.3, 0.2, 0.15], 2: [0.3, 0.3, 0.2, 0.2], 1: [0.25, 0.35, 0.2, 0.2] },
+    exam:      { 6: [0.9, 0.05, 0, 0.05], 5: [0.75, 0.1, 0.05, 0.1], 4: [0.7, 0.15, 0.05, 0.1], 3: [0.6, 0.2, 0.05, 0.15], 2: [0.55, 0.25, 0.05, 0.15], 1: [0.5, 0.3, 0.05, 0.15] },
+    immersion: { 6: [0.7, 0.2, 0.05, 0.05], 5: [0.45, 0.3, 0.15, 0.1], 4: [0.35, 0.35, 0.15, 0.15], 3: [0.25, 0.4, 0.2, 0.15], 2: [0.2, 0.45, 0.2, 0.15], 1: [0.15, 0.5, 0.2, 0.15] },
+  };
+  const [study, input, output, fluency] = table[balance][level] ?? table[balance][5];
+  return { study, input, output, fluency };
+}
+
 /** New items per day that the time budget can sustain indefinitely once reviews pile up. */
-export function sustainableNewPerDay(settings: Settings, timing: Timing) {
-  // easy days lower the average daily budget
+export function sustainableNewPerDay(settings: Settings, timing: Timing, level = 5) {
+  // easy days lower the average daily budget; only the study strand's share goes to reviews & new items
   const w = settings.easyDays?.length === 7 ? settings.easyDays.reduce((a, b) => a + b, 0) / 7 : 1;
-  const budget = settings.dailyMinutes * 60 * w;
+  const budget = settings.dailyMinutes * 60 * w * strandShares(settings.balance, level).study;
   const n = Math.floor(budget / (timing.secPerNew + STEADY_REVIEWS_PER_NEW * timing.secPerReview));
   return Math.max(1, Math.min(settings.maxNewPerDay, n));
 }
@@ -72,6 +89,8 @@ export interface Plan {
   allDue: string[]; // every review available today (for "keep going")
   newItems: ReturnType<typeof pendingItems>;
   minutes: { reviews: number; new: number; spent: number; budget: number };
+  strands: { strand: Strand; target: number; spent: number }[]; // minutes per strand today
+  level: number;
   backlog: boolean;
   vacation: boolean;
   learnedToday: number;
@@ -85,14 +104,17 @@ export function dailyPlan(
 ): Plan {
   const { settings, timing } = s;
   const day = s.days[todayKey()];
-  const spentSec = (day?.ms ?? 0) / 1000;
-  const budgetSec = Math.max(0, settings.dailyMinutes * 60 * dayWeight(settings) - spentSec);
+  const level = currentUnit(c, s.units, s.exams).level;
+  const shares = strandShares(settings.balance, level);
+  const spentSec = ((day?.ms ?? 0) + (day?.st?.study ?? 0)) / 1000;
+  const total = settings.dailyMinutes * 60 * dayWeight(settings);
+  const budgetSec = Math.max(0, total * shares.study - spentSec);
   const { queue } = buildReviewQueue(s.cards);
   const reviewCap = Math.floor(budgetSec / timing.secPerReview);
   const reviews = queue.slice(0, reviewCap);
   const left = budgetSec - reviews.length * timing.secPerReview;
   const learnedToday = day?.learned ?? 0;
-  const newTarget = sustainableNewPerDay(settings, timing);
+  const newTarget = sustainableNewPerDay(settings, timing, level);
   // A large backlog means the schedule is already behind: clear it before adding load.
   const backlog = queue.length > Math.max(reviewCap, 1) * 1.5;
   const pending = pendingItems(c, s.units, s.exams, s.cards, 100);
@@ -105,6 +127,12 @@ export function dailyPlan(
     allDue: queue,
     newItems,
     minutes: { reviews: (reviews.length * timing.secPerReview) / 60, new: (n * timing.secPerNew) / 60, spent: spentSec / 60, budget: Math.round(settings.dailyMinutes * dayWeight(settings)) },
+    strands: (['study', 'input', 'output', 'fluency'] as Strand[]).map((k) => ({
+      strand: k,
+      target: Math.round((total * shares[k]) / 60),
+      spent: (k === 'study' ? spentSec : (day?.st?.[k] ?? 0) / 1000) / 60,
+    })),
+    level,
     backlog,
     vacation: !!settings.vacation,
     learnedToday,

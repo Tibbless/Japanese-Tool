@@ -219,6 +219,7 @@ for (const v of vocab) {
 }
 log(`vocab matched to JMdict: ${matched}/${vocab.length}`);
 // for build-jmdict.mjs: which dictionary entries are JLPT words (entry id → easiest level)
+fs.writeFileSync(path.join(cache, 'entry-vocab.json'), JSON.stringify(Object.fromEntries([...entryOf].map(([id, vs]) => [id, vs.map((v) => v.id)]))));
 fs.writeFileSync(path.join(cache, 'jlpt-entries.json'), JSON.stringify(Object.fromEntries([...entryOf].map(([id, vs]) => [id, Math.max(...vs.map((v) => v.l))]))));
 
 // ---------------- Whole entries: parts of speech, senses, notes, cross-references ----------------
@@ -502,7 +503,8 @@ async function svgFor(ch) {
   }
   throw new Error(`could not download strokes for ${ch}`);
 }
-const round = (d) => d.replace(/-?\d+\.\d+/g, (n) => String(Math.round(Number(n) * 10) / 10));
+// one decimal is plenty; a value that rounds to 0 from below (-0.01) must keep a separator, or it fuses with the previous number
+const round = (d) => d.replace(/(-?)(\d+\.\d+)/g, (_, sign, n) => { const r = Math.round(Number(sign + n) * 10) / 10; return r === 0 ? (sign ? ',0' : '0') : String(r); }).replace(/(^|[a-zA-Z,]),/g, '$1');
 function parseSvg(svg, ch) {
   const paths = [...svg.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((m) => round(m[1]));
   // walk the <g> tree

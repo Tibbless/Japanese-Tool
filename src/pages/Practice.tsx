@@ -4,6 +4,7 @@ import { useStore } from '../lib/store';
 import { buildCtx, buildSet, weakItems, GENERATORS, type Ctx, type PQ } from '../lib/practice';
 import { PracticeQuestion } from '../components/PracticeViews';
 import type { Content } from '../lib/data';
+import { useStrandTimer } from '../lib/activity';
 
 interface Mode { id: string; icon: string; name: string; desc: string; types: string[]; n?: number; hearts?: number; timer?: number; weak?: boolean }
 const ALL = Object.keys(GENERATORS);
@@ -14,7 +15,7 @@ const MODES: Mode[] = [
   { id: 'sentences', icon: '💬', name: 'Real sentences', desc: 'Understand, listen to, dictate and rebuild real sentences that use your words.', types: ['meaning', 'listen', 'dictation', 'readctx', 'cloze', 'particle', 'order'], n: 15 },
   { id: 'grammar', icon: '🧩', name: 'Grammar & conjugation', desc: 'Cloze, particles, conjugation traps, transitive pairs and sentence building.', types: ['grammar', 'particle', 'conj', 'conjtype', 'trans', 'order'], n: 15 },
   { id: 'kanji', icon: '漢', name: 'Kanji & readings', desc: 'Readings in context, same-sound words, look-alike kanji, sound-part guesses and matching.', types: ['kanji', 'readctx', 'homophone', 'sound', 'lookalike', 'match', 'tf'], n: 15 },
-  { id: 'listening', icon: '🎧', name: 'Listening', desc: 'Sentences, dictation and numbers by ear only.', types: ['listen', 'dictation', 'numlisten'], n: 12 },
+  { id: 'listening', icon: '🎧', name: 'Listening', desc: 'Sentences, dictation, numbers and pitch accent, by ear only.', types: ['listen', 'dictation', 'numlisten', 'pitch'], n: 12 },
   { id: 'numbers', icon: '🔢', name: 'Numbers & counters', desc: 'Prices, dates, times and counters with all their sound changes (三本 さんぼん, 八日 ようか…). Endless.', types: ['number', 'numlisten'], n: 15 },
 ];
 
@@ -32,6 +33,7 @@ function Hub({ content }: { content: Content }) {
   const [run, setRun] = useState(0);
   const weak = useMemo(() => weakItems(s.cards, s.practice.misses), [s.cards, s.practice.misses]);
   const learnedCount = Object.keys(s.cards).length;
+  useStrandTimer(mode?.timer ? 'fluency' : 'study'); // timed rounds are fluency practice
 
   if (mode) return <Runner key={run} content={content} mode={mode} stretch={stretch} weak={weak} onExit={() => setMode(null)} onAgain={() => setRun(run + 1)} />;
 

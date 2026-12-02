@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { useStore, exportState } from '../lib/store';
 import { japaneseVoices, speak, ttsAvailable } from '../lib/speech';
-import { sustainableNewPerDay } from '../lib/planner';
+import { sustainableNewPerDay, strandShares } from '../lib/planner';
+import { useLevel } from '../lib/progress';
 import { MIN_REVIEWS, trainingItems, optimize } from '../lib/optimizer';
 
 export default function SettingsPage() {
@@ -13,6 +14,7 @@ export default function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState('');
   const voices = japaneseVoices();
+  const level = useLevel();
   const revlog = useStore((st) => st.revlog);
   const [vacMsg, setVacMsg] = useState('');
   const startVacation = useStore((st) => st.startVacation);
@@ -55,9 +57,21 @@ export default function SettingsPage() {
         <label>Daily study time: <strong>{s.dailyMinutes} min</strong>
           <input type="range" min={5} max={120} step={5} value={s.dailyMinutes} onChange={(e) => update({ dailyMinutes: Number(e.target.value) })} />
         </label>
+        <label>Balance between the four kinds of practice
+          <select value={s.balance} onChange={(e) => update({ balance: e.target.value as typeof s.balance })}>
+            <option value="balanced">Balanced: well-rounded speaker, reader and writer (recommended)</option>
+            <option value="exam">Exam-focused: fastest through the JLPT lists</option>
+            <option value="immersion">Immersion-heavy: most time reading and listening</option>
+          </select>
+        </label>
+        <p className="muted small">
+          At your level the day splits into {(() => { const sh = strandShares(s.balance, level); return `${Math.round(sh.study * 100)}% study (reviews, new items, lessons), ${Math.round(sh.input * 100)}% reading & listening, ${Math.round(sh.output * 100)}% speaking & writing and ${Math.round(sh.fluency * 100)}% fluency (easy material, fast)`; })()}.
+          This follows Paul Nation's "four strands": courses that balance them produce learners who can use the language, not just recognise it.
+          Beginners spend more time on study because there's little they can read yet; input grows with level.
+        </p>
         <label>Max new items per day <input type="number" min={1} max={100} value={s.maxNewPerDay} onChange={(e) => update({ maxNewPerDay: Math.max(1, Number(e.target.value) || 1) })} /></label>
         <p className="muted small">
-          With {s.dailyMinutes} min/day you can sustain about <strong>{sustainableNewPerDay(s, timing)} new items/day</strong> (measured: ~{Math.round(timing.secPerReview)}s per review, ~{Math.round(timing.secPerNew)}s to learn a new item).
+          With {s.dailyMinutes} min/day you can sustain about <strong>{sustainableNewPerDay(s, timing, level)} new items/day</strong> (measured: ~{Math.round(timing.secPerReview)}s per review, ~{Math.round(timing.secPerNew)}s to learn a new item).
           Each new item keeps generating reviews for weeks, so the planner limits new material to what your time budget can keep alive.
         </p>
         <label>Desired retention: <strong>{Math.round(s.retention * 100)}%</strong>

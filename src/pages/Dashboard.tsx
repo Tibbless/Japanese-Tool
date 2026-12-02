@@ -6,6 +6,13 @@ import { LEVEL_NAMES, type Content } from '../lib/data';
 import { masteryOf, isLeech } from '../lib/srs';
 import { dailyPlan, forecast, trueRetention, sustainableNewPerDay, projection, minutesStudied } from '../lib/planner';
 
+const STRANDS: Record<string, { icon: string; name: string; desc: string; links: [string, string][] }> = {
+  study: { icon: '🎯', name: 'Study', desc: 'Reviews, new items, lessons, drills', links: [['/study', 'Today ▶'], ['/practice', 'Practice']] },
+  input: { icon: '📖', name: 'Read & listen', desc: 'Understanding real Japanese you can almost fully follow', links: [['/feed', 'Feed'], ['/read', 'Reading']] },
+  output: { icon: '🗣️', name: 'Speak & write', desc: 'Saying and writing things yourself', links: [['/converse', 'Conversation'], ['/compose', 'Composition'], ['/speak', 'Shadowing']] },
+  fluency: { icon: '⚡', name: 'Fluency', desc: 'Easy material, done fast', links: [['/fluency', 'Speed reading'], ['/type', 'Typing']] },
+};
+
 export default function Dashboard() {
   const { content, error } = useContent();
   if (error) return <p className="error page">{error}</p>;
@@ -30,7 +37,7 @@ function Home({ content }: { content: Content }) {
   const stage = content.stages.find((x) => x.level === cur.level)!;
   const ret = trueRetention(s.days, 30);
   const fc = forecast(s.cards, 14);
-  const pace = sustainableNewPerDay(s.settings, s.timing);
+  const pace = sustainableNewPerDay(s.settings, s.timing, cur.level);
   const proj = projection(content, s.cards, pace);
   const spent = (today?.ms ?? 0) / 60000;
   const work = plan.reviews.length + plan.newItems.length;
@@ -61,7 +68,7 @@ function Home({ content }: { content: Content }) {
       <section className="card plan">
         <div className="plan-main">
           <div>
-            <div className="stat-label">Today's session · {plan.minutes.budget} min budget{plan.minutes.budget < s.settings.dailyMinutes && ' (easy day)'}</div>
+            <div className="stat-label">Today's study session · {plan.strands[0].target} of your {plan.minutes.budget} min{plan.minutes.budget < s.settings.dailyMinutes && ' (easy day)'}</div>
             {work > 0 ? (
               <div className="plan-items">
                 <span><strong>{plan.reviews.length}</strong> review{plan.reviews.length === 1 ? "" : "s"} <span className="muted">~{Math.round(plan.minutes.reviews)} min</span></span>
@@ -70,9 +77,9 @@ function Home({ content }: { content: Content }) {
             ) : (
               <div className="plan-items"><span>{plan.blockedBy ? 'Reviews done. Next step: pass your checkpoint.' : spent > 0 ? "Today's plan is done. お疲れ様!" : 'Nothing due right now.'}</span></div>
             )}
-            <div className="bar"><div style={{ width: `${Math.min(100, (100 * spent) / Math.max(1, plan.minutes.budget))}%` }} /></div>
+            <div className="bar"><div style={{ width: `${Math.min(100, (100 * plan.strands[0].spent) / Math.max(1, plan.strands[0].target))}%` }} /></div>
             <div className="muted small">
-              {Math.round(spent)} of {plan.minutes.budget} min studied today
+              {Math.round(plan.strands[0].spent)} of {plan.strands[0].target} min of study done today
               {plan.backlog && ' · You have a review backlog, so new items are paused until it is cleared (the most-recallable cards go first).'}
               {plan.allDue.length > plan.reviews.length && !plan.backlog && ` · ${plan.allDue.length - plan.reviews.length} more reviews due beyond your budget`}
             </div>
@@ -82,6 +89,27 @@ function Home({ content }: { content: Content }) {
             {plan.blockedBy && <Link to={`/unit/${plan.blockedBy}`} className="btn primary">Checkpoint →</Link>}
             {work === 0 && !plan.blockedBy && plan.allDue.length === 0 && <Link to="/study?mode=learn&n=5" className="btn">Learn 5 extra</Link>}
           </div>
+        </div>
+      </section>
+
+      <section className="card strands">
+        <div className="row spread">
+          <h3>Today's balance</h3>
+          <span className="muted small">{s.settings.balance === 'exam' ? 'Exam-focused' : s.settings.balance === 'immersion' ? 'Immersion-heavy' : 'Balanced'} · change in Settings</span>
+        </div>
+        <p className="muted small">A well-rounded learner splits time between four kinds of practice (Paul Nation's four strands). Each needs its own time: reviews alone build knowledge, not the ability to use it.</p>
+        <div className="strand-rows">
+          {plan.strands.map((x) => {
+            const meta = STRANDS[x.strand];
+            const pct = x.target ? Math.min(100, (100 * x.spent) / x.target) : 100;
+            return (
+              <div key={x.strand} className={`strand-row ${x.target === 0 ? 'off' : ''}`}>
+                <div className="strand-name"><span>{meta.icon}</span> <strong>{meta.name}</strong><div className="muted small">{meta.desc}</div></div>
+                <div className="strand-bar"><div className="bar"><div style={{ width: `${pct}%` }} /></div><span className="small">{x.spent > 0 && x.spent < 1 ? '<1' : Math.round(x.spent)} / {x.target} min</span></div>
+                <div className="strand-links">{meta.links.map(([to, label]) => <Link key={to} to={to} className="btn small">{label}</Link>)}</div>
+              </div>
+            );
+          })}
         </div>
       </section>
 

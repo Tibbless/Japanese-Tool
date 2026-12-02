@@ -7,6 +7,7 @@ import { speak, stopSpeaking } from '../lib/speech';
 import { BUILTIN_READINGS, type Passage } from '../data/readings';
 import { cardId } from '../lib/srs';
 import { InteractiveText, useReaderTokens, useParserState, coverage, cardsFor } from '../components/Reader';
+import { useStrandTimer } from '../lib/activity';
 
 type Doc = Passage & { id: string; level: number };
 
@@ -14,6 +15,7 @@ const OWN = 'own';
 const paragraphs = (d: { title: string; passage: string }) => [d.title, ...d.passage.split(/\n+/)].filter(Boolean);
 
 export default function Reading() {
+  useStrandTimer('input');
   const [doc, setDoc] = useState<Doc | null>(null);
   const [own, setOwn] = useState('');
   const history = useStore((s) => s.readings);

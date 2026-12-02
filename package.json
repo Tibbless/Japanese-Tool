@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "data": "node scripts/build-data.mjs && node scripts/build-jmdict.mjs",
+    "data": "node scripts/build-data.mjs && node scripts/build-jmdict.mjs && node scripts/build-feed.mjs",
     "typecheck": "tsc -b",
     "start": "vite build && vite preview --port 4173"
   },

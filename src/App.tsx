@@ -16,22 +16,20 @@ const Conjugation = lazy(() => import('./pages/Conjugation'));
 const Guide = lazy(() => import('./pages/Guide'));
 const Practice = lazy(() => import('./pages/Practice'));
 const Mock = lazy(() => import('./pages/Mock'));
+const Feed = lazy(() => import('./pages/Feed'));
+const Converse = lazy(() => import('./pages/Converse'));
+const Compose = lazy(() => import('./pages/Compose'));
+const Fluency = lazy(() => import('./pages/Fluency'));
 
-const NAV = [
-  ['/', '🏠', 'Home'],
-  ['/path', '🗺️', 'Path'],
-  ['/guide', '📘', 'Guide'],
-  ['/study', '🎯', 'Today'],
-  ['/practice', '🎲', 'Practice'],
-  ['/mock', '📝', 'Mock JLPT'],
-  ['/read', '📖', 'Reading'],
-  ['/write', '✍️', 'Writing'],
-  ['/type', '⌨️', 'Typing'],
-  ['/conjugate', '🔄', 'Conjugation'],
-  ['/speak', '🎤', 'Speaking'],
-  ['/dictionary', '🔎', 'Dictionary'],
-  ['/settings', '⚙️', 'Settings'],
-] as const;
+// grouped like the four strands, so the menu itself shows what a well-rounded day contains
+const NAV: [string, [string, string, string][]][] = [
+  ['', [['/', '🏠', 'Home'], ['/path', '🗺️', 'Path'], ['/study', '🎯', 'Today']]],
+  ['Study', [['/guide', '📘', 'Guide'], ['/practice', '🎲', 'Practice'], ['/conjugate', '🔄', 'Conjugation'], ['/write', '✍️', 'Kanji writing'], ['/mock', '📝', 'Mock JLPT']]],
+  ['Read & listen', [['/feed', '📰', 'Feed'], ['/read', '📖', 'Reading']]],
+  ['Speak & write', [['/converse', '🗣️', 'Conversation'], ['/speak', '🎤', 'Shadowing'], ['/compose', '🖋️', 'Composition']]],
+  ['Fluency', [['/fluency', '⚡', 'Speed & 4/3/2'], ['/type', '⌨️', 'Typing']]],
+  ['', [['/dictionary', '🔎', 'Dictionary'], ['/settings', '⚙️', 'Settings']]],
+];
 
 export default function App() {
   const hydrated = useHydrated();
@@ -42,12 +40,17 @@ export default function App() {
     <div className="app">
       <nav className="sidebar">
         <div className="brand">日本語<span>Path</span></div>
-        {NAV.map(([to, icon, label]) => (
-          <NavLink key={to} to={to} end={to === '/'} className="nav-item">
-            <span className="nav-icon">{icon}</span>
-            <span className="nav-label">{label}</span>
-            {to === '/study' && due > 0 && <span className="badge">{due > 999 ? '999+' : due}</span>}
-          </NavLink>
+        {NAV.map(([group, items], gi) => (
+          <div key={gi} className="nav-group">
+            {group && <div className="nav-heading">{group}</div>}
+            {items.map(([to, icon, label]) => (
+              <NavLink key={to} to={to} end={to === '/'} className="nav-item">
+                <span className="nav-icon">{icon}</span>
+                <span className="nav-label">{label}</span>
+                {to === '/study' && due > 0 && <span className="badge">{due > 999 ? '999+' : due}</span>}
+              </NavLink>
+            ))}
+          </div>
         ))}
       </nav>
       <main className="main">
@@ -67,6 +70,10 @@ export default function App() {
           <Route path="/speak" element={<Speaking />} />
           <Route path="/read" element={<Reading />} />
           <Route path="/mock" element={<Mock />} />
+          <Route path="/feed" element={<Feed />} />
+          <Route path="/converse" element={<Converse />} />
+          <Route path="/compose" element={<Compose />} />
+          <Route path="/fluency" element={<Fluency />} />
           <Route path="/dictionary" element={<Dictionary />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<p>Page not found.</p>} />

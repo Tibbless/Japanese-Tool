@@ -4,8 +4,10 @@ import { LESSON_GROUPS, lessonById, LESSONS } from '../data/lessons';
 import { LEVEL_NAMES } from '../lib/data';
 import { useStore } from '../lib/store';
 import { LessonView } from '../components/LessonView';
+import { useStrandTimer } from '../lib/activity';
 
 export default function Guide() {
+  useStrandTimer('study');
   const { id } = useParams();
   const read = useStore((s) => s.lessons);
   useEffect(() => { window.scrollTo(0, 0); }, [id]);
