@@ -45,6 +45,7 @@ interface StoreState {
   days: Record<string, DayLog>;
   notes: Record<string, string>;
   lessons: Record<string, number>; // lesson id → when it was completed
+  practice: { best: Record<string, number>; misses: Record<string, number>; answered: number };
   readings: { id: string; level: number; title: string; at: number; score?: number }[];
 
   updateSettings: (s: Partial<Settings>) => void;
@@ -58,6 +59,8 @@ interface StoreState {
   logActivity: (k: keyof DayLog, n?: number) => void;
   setNote: (key: string, text: string) => void;
   markLesson: (id: string) => void;
+  practiceAnswer: (item: string | undefined, ok: boolean) => void;
+  practiceBest: (mode: string, score: number) => boolean;
   addReading: (r: { id: string; level: number; title: string; score?: number }) => void;
   importState: (json: string) => void;
   reset: () => void;
@@ -73,6 +76,7 @@ const defaults = {
   } as Settings,
   timing: { secPerReview: 9, secPerNew: 35, samplesReview: 0, samplesNew: 0 } as Timing,
   units: {}, exams: {}, cards: {}, days: {}, notes: {}, lessons: {}, readings: [],
+  practice: { best: {}, misses: {}, answered: 0 },
 };
 
 const idbStorage: StateStorage = {
@@ -205,6 +209,19 @@ export const useStore = create<StoreState>()(
         },
         logActivity: (k, n = 1) => set(dayWith({ [k]: n })),
         setNote: (key, text) => set({ notes: { ...get().notes, [key]: text } }),
+        practiceAnswer: (item, ok) => {
+          const p = get().practice;
+          const misses = { ...p.misses };
+          // a miss marks the item as weak; two later hits clear it
+          if (item) { misses[item] = ok ? Math.max(0, (misses[item] ?? 0) - 0.5) : (misses[item] ?? 0) + 1; if (!misses[item]) delete misses[item]; }
+          set({ practice: { ...p, misses, answered: p.answered + 1 }, ...dayWith({ correct: ok ? 1 : 0 }, ok ? 2 : 1) });
+        },
+        practiceBest: (mode, score) => {
+          const p = get().practice;
+          if ((p.best[mode] ?? 0) >= score) return false;
+          set({ practice: { ...p, best: { ...p.best, [mode]: score } } });
+          return true;
+        },
         markLesson: (id) => { if (!get().lessons[id]) set({ lessons: { ...get().lessons, [id]: Date.now() }, ...dayWith({}, 20) }); },
         addReading: (r) => set({ readings: [{ ...r, at: Date.now() }, ...get().readings].slice(0, 200) }),
         importState: (json) => {
@@ -227,11 +244,11 @@ export const useStore = create<StoreState>()(
         return p;
       },
       partialize: (s) => ({
-        settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, days: s.days, notes: s.notes, lessons: s.lessons, readings: s.readings,
+        settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, days: s.days, notes: s.notes, lessons: s.lessons, practice: s.practice, readings: s.readings,
       }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<StoreState>;
-        return { ...current, ...p, settings: { ...current.settings, ...p.settings }, timing: { ...current.timing, ...p.timing } };
+        return { ...current, ...p, settings: { ...current.settings, ...p.settings }, timing: { ...current.timing, ...p.timing }, practice: { ...current.practice, ...p.practice } };
       },
     },
   ),
@@ -242,7 +259,7 @@ export function exportState() {
   return JSON.stringify({
     app: 'nihongo-path',
     exportedAt: new Date().toISOString(),
-    state: { settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, days: s.days, notes: s.notes, lessons: s.lessons, readings: s.readings },
+    state: { settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, days: s.days, notes: s.notes, lessons: s.lessons, practice: s.practice, readings: s.readings },
   });
 }
 

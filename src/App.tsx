@@ -14,12 +14,14 @@ const Dictionary = lazy(() => import('./pages/Dictionary'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
 const Conjugation = lazy(() => import('./pages/Conjugation'));
 const Guide = lazy(() => import('./pages/Guide'));
+const Practice = lazy(() => import('./pages/Practice'));
 
 const NAV = [
   ['/', '🏠', 'Home'],
   ['/path', '🗺️', 'Path'],
   ['/guide', '📘', 'Guide'],
   ['/study', '🎯', 'Today'],
+  ['/practice', '🎲', 'Practice'],
   ['/read', '📖', 'Reading'],
   ['/write', '✍️', 'Writing'],
   ['/type', '⌨️', 'Typing'],
@@ -55,6 +57,7 @@ export default function App() {
           <Route path="/guide/:id" element={<Guide />} />
           <Route path="/unit/:id" element={<UnitPage />} />
           <Route path="/study" element={<Study />} />
+          <Route path="/practice" element={<Practice />} />
           <Route path="/review" element={<Navigate to="/study?mode=reviews" replace />} />
           <Route path="/write" element={<Writing />} />
           <Route path="/type" element={<Typing />} />

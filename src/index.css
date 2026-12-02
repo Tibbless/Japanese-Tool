@@ -280,3 +280,36 @@ ruby rt { font-size: .55em; color: var(--muted); }
 .lesson-card { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border-left: 4px solid var(--blue); }
 .lesson-card.done { border-left-color: var(--ok); }
 .lesson-badge { position: absolute; bottom: .3rem; right: .4rem; font-size: .9rem; }
+
+/* practice */
+.practice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .8rem; margin: 1rem 0; }
+.practice-mode { display: flex; gap: .8rem; align-items: flex-start; text-align: left; margin: 0; }
+.practice-mode h3 { margin: 0 0 .2rem; }
+.practice-mode p { margin: 0; }
+.pm-icon { font-size: 1.8rem; font-family: var(--jp); }
+.type-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .8rem; }
+.type-chips .chip { cursor: pointer; font-family: inherit; }
+.type-chips .chip input { width: auto; display: none; }
+.type-chips .chip.on { background: var(--accent-soft); border-color: var(--accent); }
+.practice-head { display: flex; justify-content: space-between; align-items: center; gap: .6rem; margin-bottom: .3rem; }
+.hearts { letter-spacing: .1em; }
+.combo { font-weight: 700; min-width: 4em; text-align: right; }
+.combo.hot { color: var(--accent); }
+.practice-run .quiz { max-width: 720px; margin: 0 auto; }
+.tf-statement { font-size: 1.3rem; margin-top: .4rem; }
+.tf-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.tf { font-size: 1.2rem; padding: 1rem; }
+.tf .key { font-size: .75rem; color: var(--muted); margin-left: .4rem; }
+.tf.right { background: var(--ok-soft); border-color: var(--ok); opacity: 1; }
+.order-line { min-height: 3.4rem; border: 2px dashed var(--line); border-radius: 12px; padding: .5rem; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: .6rem 0; }
+.order-line.right { border-color: var(--ok); background: var(--ok-soft); } .order-line.wrong { border-color: var(--bad); background: var(--bad-soft); }
+.order-bank { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: center; margin: .6rem 0; }
+.chunk { font-family: var(--jp); font-size: 1.15rem; padding: .45rem .8rem; }
+.chunk:disabled { opacity: .3; }
+.chunk.placed { background: var(--accent-soft); border-color: var(--accent); opacity: 1; }
+.chunk.sel { background: var(--accent-soft); border-color: var(--accent); }
+.chunk.gone { visibility: hidden; }
+.chunk.wrong { background: var(--bad-soft); border-color: var(--bad); }
+.match { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+.match-col { display: flex; flex-direction: column; gap: .4rem; }
+.missed { text-align: left; }

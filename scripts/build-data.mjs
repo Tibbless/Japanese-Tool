@@ -214,6 +214,27 @@ function conjClass(senses, v) {
 }
 
 // ---------------- Example sentences (Tatoeba, linked to senses by JMdict_e_examp) ----------------
+// The sentence furigana is machine-made. These standalone readings are systematically wrong in it
+// (e.g. 彼 "he" labelled あれ, あの人 labelled じん), so they are corrected by context.
+let furiganaFixes = 0;
+function fixFurigana(jp) {
+  const out = jp.replace(/(.?)\{([^|{}]+)\|([^{}]+)\}/g, (all, prev, base, ruby) => {
+    const standalone = prev !== '}' && !/[\u4e00-\u9fff]/.test(prev);
+    const digit = /[0-9０-９]/.test(prev);
+    let r = ruby;
+    if (base === '彼' && ruby === 'あれ') r = 'かれ';
+    else if (base === '中' && ruby === 'うち') r = 'なか';
+    else if (base === '前' && ruby === 'さき') r = 'まえ';
+    else if (base === '悪' && ruby === 'にく') r = 'わる';
+    else if (base === '本' && ruby === 'もと' && standalone) r = 'ほん';
+    else if (base === '頭' && ruby === 'とう' && standalone && !digit) r = 'あたま';
+    else if (base === '人' && ruby === 'じん' && standalone) r = digit ? 'にん' : 'ひと';
+    if (r === ruby) return all;
+    furiganaFixes++;
+    return `${prev}{${base}|${r}}`;
+  });
+  return out;
+}
 const examples = new Map();
 const exDir = path.join(jdata, 'examples');
 for (const f of fs.readdirSync(exDir).filter((f) => /^s\d+\.data\.js$/.test(f))) {
@@ -223,11 +244,11 @@ for (const f of fs.readdirSync(exDir).filter((f) => /^s\d+\.data\.js$/.test(f)))
     if (!entryOf.has(key)) continue;
     examples.set(key, exs.map((x) => {
       const [sense, jp, en, level, tid, ja, ea, form] = x.split('¦');
-      return { sense: Number(sense), jp: jp.replace(/｜([^《]+)《([^》]+)》/g, '{$1|$2}'), en, level: Number(level) || 1, tid, ja, ea, form };
+      return { sense: Number(sense), jp: fixFurigana(jp.replace(/｜([^《]+)《([^》]+)》/g, '{$1|$2}')), en, level: Number(level) || 1, tid, ja, ea, form };
     }));
   }
 }
-log('words with example sentences:', examples.size);
+log('words with example sentences:', examples.size, '· furigana corrections:', furiganaFixes);
 
 // ---------------- Pitch accent ----------------
 const accents = new Map();
@@ -305,6 +326,21 @@ function breakdown(v) {
   return merged.map(([t, r, ty, c, b]) => (c ? [t, r, ty, c, b] : [t, r, ty]));
 }
 
+// ---------------- Furigana sanity check ----------------
+// Tatoeba furigana is machine-generated. Keep a sentence only if every {kanji|reading} segment either aligns
+// with known readings of its kanji (allowing rendaku, gemination…) or is itself a dictionary word.
+let rejected = 0;
+function furiganaOk(x) {
+  for (const m of x.jp.matchAll(/\{([^|{}]+)\|([^{}]+)\}/g)) {
+    const [, base, ruby] = m;
+    if (align(base, ruby)) continue;
+    if ((byReading.get(ruby) ?? []).some((r) => r.forms.includes(base))) continue;
+    rejected++;
+    return false;
+  }
+  return true;
+}
+
 // ---------------- Per-word dictionary detail ----------------
 const dict = Object.fromEntries(LEVELS.map((n) => [n, {}]));
 let withEx = 0, jukuji = 0;
@@ -322,7 +358,7 @@ for (const v of vocab) {
     const src = senses.flatMap((s) => s.src)[0];
     if (src) d.o = src; // loanword origin [lang, word, wasei]
   }
-  const ex = v.e ? examples.get(v.e) ?? [] : [];
+  const ex = (v.e ? examples.get(v.e) ?? [] : []).filter(furiganaOk);
   if (ex.length) {
     withEx++;
     const pick = [...ex].sort((a, b) => Number(b.level < v.l) - Number(a.level < v.l) || a.sense - b.sense || a.jp.length - b.jp.length).slice(0, 3);
@@ -335,7 +371,7 @@ for (const v of vocab) {
   dict[v.l][v.id] = d;
   delete v.e;
 }
-log(`examples for ${withEx} words · ${jukuji} whole-word (jukujikun/irregular) readings`);
+log(`examples for ${withEx} words · ${rejected} sentences dropped for suspicious furigana · ${jukuji} whole-word readings`);
 
 // ---------------- KanjiVG: stroke paths and component structure ----------------
 const RADICALS = {

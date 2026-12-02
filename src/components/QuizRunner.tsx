@@ -3,9 +3,11 @@ import type { Question } from '../lib/quiz';
 import { normKana, imeConvert } from '../lib/japanese';
 import { speak } from '../lib/speech';
 import { useStore } from '../lib/store';
+import { Ruby } from './Ruby';
 import { Rating } from '../lib/srs';
 
 export function checkTyped(q: Question, typed: string) {
+  if (q.input === 'digits') return (q.accept ?? []).some((a) => a === typed.replace(/[^0-9]/g, ''));
   return q.input === 'romaji'
     ? (q.accept ?? []).some((a) => a.toLowerCase() === typed.trim().toLowerCase())
     : (q.accept ?? []).some((a) => normKana(a) === normKana(typed));
@@ -25,7 +27,7 @@ export function QuestionView({ q, onAnswered, onNext, nextLabel = 'Next ⏎', he
   useEffect(() => {
     setPicked(null); setTyped(''); setChecked(null); setOverride(false);
     shown.current = Date.now();
-    if (q.audio && !q.main) speak(q.audio);
+    if (q.audio && !q.main && !q.ruby) speak(q.audio);
     if (q.kind === 'type') inputRef.current?.focus();
   }, [q]);
 
@@ -33,7 +35,7 @@ export function QuestionView({ q, onAnswered, onNext, nextLabel = 'Next ⏎', he
     if (checked !== null) return;
     setChecked(ok);
     onAnswered?.(ok, Date.now() - shown.current);
-    if (q.audio && q.main) speak(q.audio);
+    if (q.audio && (q.main || q.ruby)) speak(q.audio);
   };
   const result = () => checked === true || override;
 
@@ -54,7 +56,9 @@ export function QuestionView({ q, onAnswered, onNext, nextLabel = 'Next ⏎', he
       {header}
       <p className="muted instruction">{q.instruction}</p>
       <div className="prompt">
-        {q.main ? <span className={q.main.length > 12 ? 'prompt-text long' : 'prompt-text'}>{q.main}</span> : <button className="big-audio" onClick={() => speak(q.audio!)}>🔊</button>}
+        {q.ruby ? <span className="prompt-text long jp"><Marked text={q.ruby} /></span>
+          : q.main ? <span className={q.main.length > 12 ? 'prompt-text long' : 'prompt-text'}>{q.main}</span> : <button className="big-audio" onClick={() => speak(q.audio!)}>🔊</button>}
+        {q.ruby && q.audio && <button className="icon-btn" onClick={() => speak(q.audio!)}>🔊</button>}
         {q.sub && <div className="muted">{q.sub}</div>}
       </div>
       {q.kind === 'choice' ? (
@@ -73,7 +77,8 @@ export function QuestionView({ q, onAnswered, onNext, nextLabel = 'Next ⏎', he
             className={`answer ${checked === true || override ? 'right' : checked === false ? 'wrong' : ''}`}
             value={typed}
             onChange={(e) => setTyped(q.input === 'kana' ? imeConvert(e.target.value) : e.target.value)}
-            placeholder={q.input === 'kana' ? 'type in romaji → かな' : 'type your answer'}
+            inputMode={q.input === 'digits' ? 'numeric' : undefined}
+            placeholder={q.input === 'kana' ? 'type in romaji → かな' : q.input === 'digits' ? 'digits, e.g. 3800' : 'type your answer'}
             readOnly={checked !== null} autoComplete="off" autoCapitalize="off" spellCheck={false} />
           {checked === null && <button className="primary">Check</button>}
         </form>
@@ -82,6 +87,7 @@ export function QuestionView({ q, onAnswered, onNext, nextLabel = 'Next ⏎', he
         <div className={`feedback ${result() ? 'ok' : 'bad'}`}>
           <strong>{result() ? '正解! Correct' : 'Not quite'}</strong>
           <div>{q.reveal}</div>
+          {q.rule && <div className="small muted">{q.rule}</div>}
           <div className="row">
             <button className="primary" onClick={() => onNext(result())} autoFocus>{nextLabel}</button>
             {checked === false && q.kind === 'type' && !override && <button onClick={() => setOverride(true)}>I was right (typo)</button>}
@@ -122,4 +128,9 @@ export function QuizRunner({ questions, onDone, title, updateSrs = true }: { que
       </>
     } />
   );
+}
+
+/** Furigana text where ⟦…⟧ marks a highlighted target (shown without its reading). */
+export function Marked({ text }: { text: string }) {
+  return <>{text.split(/(⟦[^⟧]*⟧)/g).map((part, i) => (part.startsWith('⟦') ? <mark key={i}>{part.slice(1, -1)}</mark> : <Ruby key={i} text={part} />))}</>;
 }

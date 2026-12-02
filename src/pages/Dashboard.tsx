@@ -86,6 +86,11 @@ function Home({ content }: { content: Content }) {
           <div className="stat-num">{pace}<span className="small"> new/day</span></div>
           <div className="muted small">Sustainable for {s.settings.dailyMinutes} min/day at ~{Math.round(s.timing.secPerReview)}s per review. {Math.round(week)} min studied this week.</div>
         </section>
+        <Link to="/practice" className="card action">
+          <div className="stat-label">Extra practice</div>
+          <div className="stat-title">🎲 Daily mix</div>
+          <div className="muted small">Sentences, particles, conjugation traps, numbers and more, from what you know.{s.practice.best.mix ? ` Best ${s.practice.best.mix}.` : ''}</div>
+        </Link>
         <Link to={`/unit/${cur.id}`} className="card action">
           <div className="stat-label">Current unit</div>
           <div className="stat-title">{cur.title}</div>

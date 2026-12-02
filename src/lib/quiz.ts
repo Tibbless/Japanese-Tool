@@ -15,7 +15,9 @@ export interface Question {
   options?: string[];
   answer?: number;
   accept?: string[]; // accepted typed answers
-  input?: 'kana' | 'romaji' | 'english';
+  input?: 'kana' | 'romaji' | 'english' | 'digits';
+  ruby?: string; // furigana sentence shown as the prompt; ⟦…⟧ marks the target
+  rule?: string; // explanation shown after answering
   reveal: string; // shown after answering
   card?: string; // SRS card id this question exercises
   skill: 'kana' | 'vocab' | 'kanji' | 'grammar' | 'listening';
