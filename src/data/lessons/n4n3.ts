@@ -48,7 +48,7 @@ Some native nouns change their last vowel when they come first in a compound:
 - 酒 さけ → 酒屋 **さか**や (liquor shop)
 - 船 ふね → 船旅 **ふな**たび (boat trip)
 - 目 め → 目蓋 **ま**ぶた (eyelid)
-The "a" form is actually the older one; it survived only inside compounds.
+Linguists generally consider the "a" form the older one, surviving only inside compounds (the details are still debated).
 
 ### Linking sounds (連声)
 A few on'yomi compounds insert a sound: 反応 はん + おう → **はんのう**, 観音 かん + おん → **かんのん**.
@@ -113,7 +113,7 @@ In semantic–phonetic kanji, the non-radical part often gives the on'yomi:
 - 青 せい: 晴 清 静 精 請 (all せい)
 - 寺 じ: 時 持 侍 (じ), but 詩 し, 特 とく: families drift over time
 - 交 こう: 校 効 郊 · 方 ほう: 訪 放 防 · 反 はん: 飯 板 販 坂
-- 生 せい: 性 星 姓 · 青 and 生 look alike because 青 originally contained 生 (the plant growing above a well)
+- 生 せい: 性 星 姓 · 青 and 生 look alike because the top of 青 was originally 生 (a growing plant, which also gave its sound) above 丹 (a red mineral). That's the traditional analysis; character etymologies are often debated
 
 Sound families aren't perfect (Chinese pronunciation changed over 2,000 years), but they're right often enough to be a strong first guess. Each kanji card in this app shows its sound family.
 
@@ -215,7 +215,7 @@ Neutral passives are common in writing: この寺は800年前に建てられた.
     body: `Standard (Tokyo) Japanese gives each mora a high or low pitch. It isn't stress: syllables keep the same length and loudness.
 
 ### The rules of the pattern
-- The first and second mora always differ in pitch (low-high or high-low).
+- In standard Tokyo speech the first and second mora differ in pitch (low-high or high-low). The initial rise is weak or absent when a word starts with a long syllable, and in fast speech.
 - Once the pitch drops within a word, it doesn't rise again.
 - The interesting information is **where it drops** (the "accent kernel"), written as a number.
 
@@ -291,7 +291,7 @@ Asking strangers too many なんですか questions can sound pushy, since you'r
 - 言う: **おっしゃる** · **申す / 申し上げる**
 - 見る: **ご覧になる** · **拝見する**
 - する: **なさる** · **いたす**
-- 知っている: **ご存じだ** · **存じている**
+- 知っている: **ご存じだ** · **存じている** (ご存じ is the officially recommended spelling; ご存知 is also very common)
 - 聞く / 訪ねる: (お聞きになる) · **伺う**
 - 会う: (お会いになる) · **お目にかかる**
 - あげる · くれる · もらう: さしあげる · くださる · いただく
@@ -407,7 +407,7 @@ Uchi/soto beats rank. To an outsider, your own boss is in-group, so you use **hu
 - よろしいでしょうか (would it be alright?)
 
 ### Bikago: beautifying words
-お / ご make words more refined without honoring anyone: お茶, お水, ご飯. Some words almost always have it (おにぎり, お腹). Loanwords never take お (no おコーヒー… mostly).
+お / ご make words more refined without honoring anyone: お茶, お水, ご飯. Some words almost always have it (おにぎり, お腹). Loanwords rarely take お, though a few common ones do (おビール, おトイレ).
 
 ### Common mistakes
 - **Double keigo** (二重敬語): お召し上がりになる stacks two honorifics. Some (お伺いする) are accepted by convention.
@@ -444,7 +444,7 @@ Voiced consonants feel heavier/bigger/dirtier: コロコロ (a small thing rolli
 Most attach with と (ゆっくりと歩く), する (イライラする "be irritated"), or だ/の (ぺらぺらだ "fluent"). They're usually written in hiragana in prose and katakana for emphasis or sounds.
 
 ### Useful everyday ones
-ちょうど (exactly), ぴったり (perfect fit), ずっと (all along), そろそろ (it's about time), だんだん (gradually), どんどん (rapidly), ぎりぎり (just barely), ぺこぺこ (starving), くたくた (exhausted), にこにこ (smiling).`,
+ぴったり (perfect fit), ずっと (all along), そろそろ (it's about time), だんだん (gradually), どんどん (rapidly), ぎりぎり (just barely), ぺこぺこ (starving), くたくた (exhausted), にこにこ (smiling).`,
     check: [
       ['お腹がぺこぺこだ means…', ["I'm full", "I'm starving", 'My stomach hurts', "I'm sleepy"], 1, 'ぺこぺこ = very hungry.'],
       ['Which suggests something heavier?', ['コロコロ', 'ゴロゴロ', 'Both the same', 'Neither'], 1, 'Voiced consonants feel heavier.'],
@@ -493,7 +493,7 @@ Reading tip: when you see an unknown compound, split it at the stem and guess fr
 Written with kun'yomi or kana: 始める, 速さ, 宿屋, 決まり. Concrete, everyday, emotional. About a third of the dictionary, but the majority of words in casual speech.
 
 ### Kango 漢語: Sino-Japanese
-Built from on'yomi: 開始, 速度, 旅館, 規則. Formal, abstract, technical, compact. They dominate newspapers and academic writing (often 50%+ of words). Many were coined in Japan in the Meiji era to translate Western ideas (経済 economy, 哲学 philosophy, 社会 society) and later borrowed back into Chinese.
+Built from on'yomi: 開始, 速度, 旅館, 規則. Formal, abstract, technical, compact. They dominate newspapers and academic writing (often 50%+ of words). Many were coined, or given new meanings, in Meiji-era Japan to translate Western ideas (哲学 philosophy was newly coined; 経済 economy and 社会 society took old Chinese words in a new sense), and many were later borrowed back into Chinese.
 
 ### Gairaigo 外来語: modern loans
 Katakana words: スタート, スピード, ホテル, ルール. Modern, trendy, sometimes vague; heavy in tech, fashion and business.

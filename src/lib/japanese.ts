@@ -78,3 +78,15 @@ export const sample = <T,>(arr: T[], n: number) => shuffle(arr).slice(0, n);
 import { toKana } from 'wanakana';
 /** Live romaji → kana conversion for text inputs (lowercase → hiragana, UPPERCASE → katakana). */
 export const imeConvert = (v: string) => toKana(v, { IMEMode: true });
+
+/** Individual normalized glosses of an English meaning string ("to eat; to live on" → ["eat", "live on"]). */
+export function glosses(m: string | string[]) {
+  return (Array.isArray(m) ? m : [m]).flatMap((x) => x.split(/[,;/]/))
+    .map((g) => g.toLowerCase().replace(/\(.*?\)/g, '').replace(/^\s*(to|a|an|the)\s+/, '').replace(/[^a-z0-9 ]/g, '').trim())
+    .filter(Boolean);
+}
+/** True when two meanings share a gloss, so one can't fairly be a wrong answer for the other. */
+export function meaningsOverlap(a: string | string[], b: string | string[]) {
+  const A = new Set(glosses(a));
+  return glosses(b).some((g) => A.has(g));
+}

@@ -190,12 +190,18 @@ function readSense(field) {
   };
 }
 const entries = new Map();
+const entryForms = new Map();
 for (const f of fs.readdirSync(wordsDir).filter((f) => /^e\d+\.data\.js$/.test(f))) {
   for (const row of readRows(path.join(wordsDir, f))) {
-    const [k36, , , ...senses] = row.split('\t');
+    const [k36, formsField, readingsField, ...senses] = row.split('\t');
     const key = String(parseInt(k36, 36));
     if (!entryOf.has(key)) continue;
     entries.set(key, senses.map(readSense));
+    // written forms and readings with their marks (rK rare kanji form, ok outdated kana, sk search-only…)
+    entryForms.set(key, {
+      forms: formsField ? formsField.split('|').map((f) => { const [text, marks = ''] = f.split('~'); return { text, marks: marks ? marks.split(',') : [] }; }) : [],
+      readings: readingsField ? readingsField.split('|').map((r) => { const [text, marks = '', only = ''] = r.split('~'); return { text, marks: marks ? marks.split(',') : [], only: only ? only.split(',') : [] }; }) : [],
+    });
   }
 }
 log('entries loaded:', entries.size);
@@ -296,7 +302,10 @@ function align(form, reading) {
         if (rd.startsWith(r, j)) { const rest = go(i + 1, j + r.length, [ch, r, t]); if (rest) { res = [[ch, r, t, c, b], ...rest]; break; } }
       }
     } else if (isKanjiChar(ch)) {
-      const cands = readingsOf(ch).flatMap(([r, t]) => variants(r, t, i === 0)).sort((a, b) => Number(!!a[2]) - Number(!!b[2]) || b[0].length - a[0].length);
+      // same reading listed as both on and kun (差: さ/さす): before kana endings it's the native (kun) word
+      const prefer = /[\u3041-\u3096]/.test(chars[i + 1] ?? '') ? 'k' : 'o';
+      const cands = readingsOf(ch).flatMap(([r, t]) => variants(r, t, i === 0))
+        .sort((a, b) => Number(!!a[2]) - Number(!!b[2]) || b[0].length - a[0].length || Number(a[1] !== prefer) - Number(b[1] !== prefer));
       for (const [r, t, c, b] of cands) {
         if (!rd.startsWith(r, j)) continue;
         const rest = go(i + 1, j + r.length, [ch, r, t]);
@@ -314,7 +323,9 @@ function align(form, reading) {
 function breakdown(v) {
   const form = splitForms(v.w)[0];
   if (![...form].some(isKanjiChar)) return null;
-  const reading = splitForms(v.r)[0];
+  let reading = splitForms(v.r)[0];
+  // the JLPT list writes some する-nouns with する in the reading only (招待 / しょうたいする)
+  if (reading.endsWith('する') && !form.endsWith('する')) reading = reading.slice(0, -2);
   const segs = align(form, reading);
   if (!segs) return [[form, reading, 'j', '', '']]; // jukujikun / irregular: the reading belongs to the whole word
   // merge consecutive kana segments for display
@@ -358,6 +369,30 @@ for (const v of vocab) {
     const src = senses.flatMap((s) => s.src)[0];
     if (src) d.o = src; // loanword origin [lang, word, wasei]
   }
+  // ---- spelling: show the form people actually use; keep the others as alternatives ----
+  const ef = v.e ? entryForms.get(v.e) : null;
+  if (ef && senses.length) {
+    const csvForms = splitForms(v.w);
+    const csvReadings = splitForms(v.r);
+    const usuallyKana = (senses[0].marks ?? []).includes('uk') && csvForms.some((f) => [...f].some(isKanjiChar)) && !/[～〜]/.test(v.w);
+    const kanjiForms = ef.forms.filter((f) => !f.marks.includes('sK') && !/[0-9０-９]/.test(f.text));
+    const listed = kanjiForms.find((f) => f.text === csvForms[0]);
+    const rareListed = listed && listed.marks.some((m) => ['rK', 'oK', 'iK'].includes(m));
+    let display = csvForms[0];
+    if (usuallyKana) display = csvReadings[0];
+    else if (!/[～〜]/.test(v.w) && (rareListed || (!listed && kanjiForms.length && [...csvForms[0]].some(isKanjiChar)))) {
+      // the list's spelling is rare/outdated or not a dictionary spelling at all: use the standard one
+      const first = kanjiForms.find((f) => !f.marks.some((m) => ['rK', 'oK', 'iK'].includes(m)));
+      if (first) display = first.text;
+    }
+    const alts = [...new Set([...csvForms, ...kanjiForms.map((f) => f.text)])].filter((f) => f !== display && f !== csvReadings[0]);
+    const tag = (t) => { const f = kanjiForms.find((x) => x.text === t); return f?.marks.includes('rK') ? `${t} (rare)` : f?.marks.includes('oK') ? `${t} (old)` : t; };
+    if (display !== csvForms[0]) { v.o = v.w; v.w = display; }
+    if (alts.length) d.af = alts.slice(0, 5).map(tag);
+    if (usuallyKana) d.uk = 1;
+    const altR = ef.readings.filter((r) => !csvReadings.includes(r.text) && toHira(r.text) !== toHira(csvReadings[0]) && !r.marks.some((m) => ['ok', 'sk', 'ik'].includes(m)) && (!r.only.length || r.only.some((o) => csvForms.includes(o) || o === display)));
+    if (altR.length) { d.ar = altR.slice(0, 4).map((r) => r.text); v.ar = d.ar; }
+  }
   const ex = (v.e ? examples.get(v.e) ?? [] : []).filter(furiganaOk);
   if (ex.length) {
     withEx++;
@@ -369,8 +404,18 @@ for (const v of vocab) {
   const b = breakdown(v);
   if (b) { d.b = b; if (b[0][2] === 'j') jukuji++; }
   dict[v.l][v.id] = d;
-  delete v.e;
 }
+// Merge list items that are the same dictionary word with the same spelling (the lists include
+// 在る, 有る and 在る; 有る separately; all are ある today). Keep the easiest-level item.
+const seenWord = new Map();
+const dupes = new Set();
+for (const v of vocab) {
+  if (!v.e) continue;
+  const key = `${v.e}|${v.w}|${v.r}`;
+  if (seenWord.has(key)) { dupes.add(v.id); delete dict[v.l][v.id]; } else seenWord.set(key, v);
+}
+for (let i = vocab.length - 1; i >= 0; i--) { if (dupes.has(vocab[i].id)) vocab.splice(i, 1); else delete vocab[i].e; }
+log('merged duplicate words:', dupes.size);
 log(`examples for ${withEx} words · ${rejected} sentences dropped for suspicious furigana · ${jukuji} whole-word readings`);
 
 // ---------------- KanjiVG: stroke paths and component structure ----------------

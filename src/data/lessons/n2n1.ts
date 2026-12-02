@@ -101,10 +101,10 @@ Four-kanji compounds, many from classical Chinese. Each kanji means something, s
 - **一期一会** いちごいちえ: one time, one meeting (treasure every encounter)
 - **自業自得** じごうじとく: you reap what you sow
 - **以心伝心** いしんでんしん: understanding without words
-- **一生懸命** いっしょうけんめい: with all one's might
+- **一生懸命** いっしょうけんめい: with all one's might. The older form is 一所懸命 いっしょけんめい ("risking one's life for one's land"); 一生懸命 is now the usual spelling
 - **七転八起** しちてんはっき: fall seven times, get up eight
 - **半信半疑** はんしんはんぎ: half believing, half doubting
-- **千差万別** せんさばんべつ: infinite variety
+- **千差万別** せんさばんべつ (also read せんさまんべつ): infinite variety
 - **温故知新** おんこちしん: learn the new by studying the old
 - **一長一短** いっちょういったん: advantages and disadvantages
 

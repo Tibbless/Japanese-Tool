@@ -12,7 +12,7 @@ export const N5_LESSONS: Lesson[] = [
 ### が: the subject
 が points at who does or is something, often new information. Answers to "who/what" questions take が: 誰が来ましたか → 田中さんが来ました.
 
-The classic test: 私**は**田中です answers "Who are you?" (topic: me). 私**が**田中です answers "Which one is Tanaka?" (it is **I** who am Tanaka). Some patterns always use が: 好き, 分かる, できる, ほしい, ある/いる (猫が好きです "I like cats").
+The classic test: 私**は**田中です answers "Who are you?" (topic: me). 私**が**田中です answers "Which one is Tanaka?" (it is **I** who am Tanaka). Some patterns normally mark their object with が: 好き, 分かる, できる, ほしい, ある/いる (猫が好きです "I like cats"). は replaces it when contrasting (猫は好きです "cats, I do like"), and を is sometimes heard with 好き in casual speech.
 
 ### を: the direct object
 パンを食べる "eat bread". Pronounced お.
@@ -123,7 +123,7 @@ Historically these were verb-like words, which is why they have tense.
 Behave like nouns: the copula だ/です does the conjugating.
 - 静か**な**町 (a quiet town), 町は静か**だ** (the town is quiet), 静か**じゃない**, 静か**だった**.
 
-The な is a remnant of classical なる ("to be"). Many な-adjectives are Sino-Japanese words (便利 convenient, 有名 famous, 簡単 easy) or loans (ハンサム).
+The な is what is left of なる, the noun-modifying form of the classical copula なり ("to be"). Many な-adjectives are Sino-Japanese words (便利 convenient, 有名 famous, 簡単 easy) or loans (ハンサム).
 
 ### Traps
 - **きれい** (pretty) and **きらい** (disliked) end in い but are **な**-adjectives: きれいな花, きれいじゃない.
@@ -224,7 +224,7 @@ Things are counted with a counter chosen by shape or type:
 ### Sound changes when numbers meet counters
 1, 6, 8, 10 often double the next consonant, and 3 often voices it:
 - 一本 いっぽん, 二本 にほん, 三本 さんぼん, 六本 ろっぽん, 八本 はっぽん, 十本 じゅっぽん
-These follow the same rules you'll see in compound words (gemination and rendaku), so they're less random than they look.
+These follow the same rules you'll see in compound words (gemination and rendaku), so they're less random than they look. For 10, じゅっぽん is now the most common pronunciation, while じっぽん is the traditional standard; both are correct. Zero is ゼロ in everyday speech and れい in formal or written contexts.
 
 ### Dates
 Days of the month 1–10 use old native numbers: 一日 **ついたち**, 二日 ふつか, 三日 みっか, 四日 よっか, 五日 いつか, 六日 むいか, 七日 なのか, 八日 ようか, 九日 ここのか, 十日 とおか, plus 二十日 **はつか**. From 11 on it's regular (十一日 じゅういちにち), except 14 じゅうよっか and 24 にじゅうよっか.

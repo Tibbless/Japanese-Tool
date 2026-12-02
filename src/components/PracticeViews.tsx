@@ -76,8 +76,16 @@ function Order({ q, onAnswered, onNext, header }: ViewProps) {
   }, [chunks]);
   const [picked, setPicked] = useState<number[]>([]);
   const [res, setRes] = useState<boolean | null>(null);
+  const [alt, setAlt] = useState(false);
   const check = () => {
-    const ok = picked.map((i) => chunks[i]).join('') === chunks.join('');
+    const exact = picked.map((i) => chunks[i]).join('') === chunks.join('');
+    // Japanese word order is flexible: other orders count if the verb-final piece stays last and
+    // clause boundaries (pieces ending in 、) keep their place
+    const last = chunks.length - 1;
+    const flexible = picked[last] === last && picked.every((p, pos) => !chunks[p].endsWith('、') || p === pos)
+      && chunks.every((c, idx) => !c.endsWith('、') || picked[idx] === idx);
+    const ok = exact || flexible;
+    setAlt(!exact && ok);
     setRes(ok);
     onAnswered(ok);
     if (q.audio) speak(q.audio);
@@ -99,7 +107,7 @@ function Order({ q, onAnswered, onNext, header }: ViewProps) {
         ))}
       </div>
       {res === null && <div className="row center"><button className="primary" disabled={picked.length !== chunks.length} onClick={check}>Check</button><button onClick={() => setPicked([])}>Reset</button></div>}
-      {res !== null && <Feedback ok={res} q={{ ...q, reveal: stripFurigana(chunks.join('')) }} onNext={onNext} />}
+      {res !== null && <Feedback ok={res} q={{ ...q, reveal: (alt ? 'Also a valid order! The original was: ' : '') + stripFurigana(chunks.join('')) }} onNext={onNext} />}
     </div>
   );
 }

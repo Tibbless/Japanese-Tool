@@ -31,7 +31,7 @@ export const KANA_GROUPS: KanaGroup[] = [
     id: 'k7',
     script: 'katakana',
     title: 'Extended katakana (loanwords)',
-    chars: H('ー:- ファ:fa フィ:fi フェ:fe フォ:fo ティ:ti ディ:di トゥ:tu ドゥ:du ウィ:wi ウェ:we ウォ:wo ヴ:vu シェ:she ジェ:je チェ:che'),
+    chars: H('ファ:fa フィ:fi フェ:fe フォ:fo ティ:ti ディ:di トゥ:tu ドゥ:du ウィ:wi ウェ:we ウォ:wo ヴ:vu:bu シェ:she ジェ:je チェ:che'),
   },
 ];
 
@@ -41,7 +41,7 @@ export const kanaById = new Map(ALL_KANA.map((k) => [k.kana, k]));
 // Each kana descends from a kanji used for its sound (man'yōgana). Hiragana are cursive simplifications
 // of the whole kanji; katakana are usually one fragment of it, which is why katakana look angular.
 const H_ORIGIN = 'あ安い以う宇え衣お於か加き幾く久け計こ己さ左し之す寸せ世そ曽た太ち知つ川て天と止な奈に仁ぬ奴ね祢の乃は波ひ比ふ不へ部ほ保ま末み美む武め女も毛や也ゆ由よ与ら良り利る留れ礼ろ呂わ和を遠ん无';
-const K_ORIGIN = 'ア阿イ伊ウ宇エ江オ於カ加キ幾ク久ケ介コ己サ散シ之ス須セ世ソ曽タ多チ千ツ川テ天ト止ナ奈ニ二ヌ奴ネ祢ノ乃ハ八ヒ比フ不ヘ部ホ保マ末ミ三ム牟メ女モ毛ヤ也ユ由ヨ與ラ良リ利ル流レ礼ロ呂ワ和ヲ乎';
+const K_ORIGIN = 'ア阿イ伊ウ宇エ江オ於カ加キ幾ク久ケ介コ己サ散シ之ス須セ世ソ曽タ多チ千ツ川テ天ト止ナ奈ニ仁ヌ奴ネ祢ノ乃ハ八ヒ比フ不ヘ部ホ保マ末ミ三ム牟メ女モ毛ヤ也ユ由ヨ與ラ良リ利ル流レ礼ロ呂ワ和ヲ乎';
 const pairs = (s: string) => new Map([...s].reduce<[string, string][]>((a, c, i, arr) => (i % 2 ? a : [...a, [c, arr[i + 1]]]), []));
 export const KANA_ORIGIN = new Map([...pairs(H_ORIGIN), ...pairs(K_ORIGIN)]);
 
@@ -51,14 +51,14 @@ export const KANA_HINT: Record<string, string> = {
   え: 'An Exotic bird with a feather on its head.', お: 'A golfer swinging: "Oh!" (the ball is the dot).', か: 'A Karate chop with a sweat drop: "Ka!".',
   き: 'A Key with two teeth.', く: 'A Cuckoo bird\'s open beak: "ku".', け: 'A Keg with a tap.', こ: 'Two Koi fish swimming.',
   さ: 'A Samurai with a sword on his back.', し: 'A fishhook catching a SHeep.', す: 'A Swing with a loop.', せ: 'A Sailor\'s mouth with a fang: "say".',
-  そ: 'A zig-zag Sewing thread.', た: 'ta: looks like the letters t and a.', ち: 'A Cheerleader with pom-poms, or the number 5 reversed.', つ: 'A Tsunami wave.',
-  て: 'A Tennis player\'s arm.', と: 'A Toe with a splinter.', な: 'A Nun praying at a cross.', に: 'A Knee next to a line; also looks like "1 = 2" (ni).',
+  そ: 'A zig-zag Sewing thread.', た: 'ta: looks like the letters t and a.', ち: 'A Cheerleader with a pom-pom: "chi!". (Compare さ, which faces the other way.)', つ: 'A Tsunami wave.',
+  て: 'A Tennis player\'s arm.', と: 'A Toe with a splinter.', な: 'A Nun praying at a cross.', に: 'A Knee (ni) next to a line.',
   ぬ: 'Noodles twirled on chopsticks.', ね: 'A Nest with a cat (ねこ) curled up, tail at the end.', の: 'A "No" sign: a circle with a slash.', は: 'A Ha-ha: a laughing face with an H.',
   ひ: 'A big smiling Hee-hee mouth.', ふ: 'Mount Fuji with a cloud.', へ: 'A Hill (he).', ほ: 'A Ho-ho Santa with a chimney.',
   ま: 'A Mama with a baby on her back.', み: 'The number 21 (Me, 21!).', む: 'A cow saying "Moo" with a tail.', め: 'An Eye (め = eye) with a swirl.',
-  も: 'A fishhook with More bait.', や: 'A Yak with horns.', ゆ: 'A Unique fish (yu).', よ: 'A Yo-yo on a string.', ら: 'A Rabbit with one ear up.',
+  も: 'A fishhook with More bait.', や: 'A Yak with horns.', ゆ: 'A fish hook making a U-turn: "yu".', よ: 'A Yo-yo on a string.', ら: 'A Rabbit with one ear up.',
   り: 'Reeds swaying in water.', る: 'A Loop with a curl: "ru" has a loop, unlike ろ.', れ: 'A man kneeling, Reaching out.', ろ: 'A Road with no loop (compare る).',
-  わ: 'A Wasp; ね has a loop, わ doesn\'t.', を: 'A man WOah-ing as he falls off a cliff. Only used as the object particle.', ん: 'The letter n written in cursive.',
+  わ: 'A Wasp; ね has a loop, わ doesn\'t.', を: 'A man going "WOah" as he falls off a cliff. Used only as the object particle, and pronounced お today (some speakers say "wo" when singing or speaking very carefully).', ん: 'The letter n written in cursive.',
   シ: 'shi: strokes go up from the left, like a smile (compare ツ).', ツ: 'tsu: strokes come down from the top, like a waterfall (compare シ).',
   ソ: 'so: the long stroke falls from top right down (compare ン).', ン: 'n: the long stroke sweeps up from the bottom (compare ソ).',
   ク: 'ku: like the first part of 久.', ケ: 'ke: like a K leaning.', ヌ: 'nu: chopsticks crossing, like ス with a dash.', ス: 'su: a man running (compare ヌ).',

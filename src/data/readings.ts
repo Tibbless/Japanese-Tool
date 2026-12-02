@@ -48,7 +48,7 @@ export const BUILTIN_READINGS: (Passage & { level: number; id: string })[] = [
   {
     id: 'b-n4-1', level: 4,
     title: '{初|はじ}めての{一人暮|ひとりぐ}らし',
-    passage: '{大学|だいがく}に{入|はい}ってから、{一人|ひとり}で{暮|く}らし{始|はじ}めました。{最初|さいしょ}は{料理|りょうり}も{洗濯|せんたく}も{自分|じぶん}でしなければならないので、とても{大変|たいへん}でした。{母|はは}に{電話|でんわ}して、{簡単|かんたん}な{料理|りょうり}の{作|つく}り{方|かた}を{教|おし}えてもらいました。\n\n{今|いま}では、{毎日|まいにち}{自分|じぶん}でお{弁当|べんとう}を{作|つく}れるようになりました。{一人暮|ひとりぐ}らしは{大変|たいへん}ですが、{色々|いろいろ}なことができるようになって、{少|すこ}し{大人|おとな}になった{気|き}がします。',
+    passage: '{大学|だいがく}に{入|はい}ってから、{一人|ひとり}で{暮|く}らし{始|はじ}めました。{最初|さいしょ}は{料理|りょうり}も{洗濯|せんたく}も{自分|じぶん}でしなければならないので、とても{大変|たいへん}でした。{母|はは}に{電話|でんわ}して、{簡単|かんたん}な{料理|りょうり}の{作|つく}り{方|かた}を{教|おし}えてもらいました。\n\n{今|いま}では、{毎日|まいにち}{自分|じぶん}でお{弁当|べんとう}を{作|つく}れるようになりました。{一人暮|ひとりぐ}らしは{大変|たいへん}ですが、いろいろなことができるようになって、{少|すこ}し{大人|おとな}になった{気|き}がします。',
     translation: 'After entering university, I started living alone. At first it was very hard because I had to do cooking and laundry myself. I called my mother and had her teach me how to make simple dishes.\n\nNow I have become able to make my own lunch every day. Living alone is hard, but I feel I have grown up a little now that I can do many things.',
     vocab: [
       { word: '一人暮らし', reading: 'ひとりぐらし', meaning: 'living alone' },
@@ -157,7 +157,7 @@ export const BUILTIN_READINGS: (Passage & { level: number; id: string })[] = [
   {
     id: 'b-n2-2', level: 2,
     title: 'コンビニという{文化|ぶんか}',
-    passage: '{日本|にほん}を{訪|おとず}れた{外国人|がいこくじん}が{驚|おどろ}くもののひとつに、コンビニエンスストアがある。{二十四時間|にじゅうよじかん}{営業|えいぎょう}しているうえに、{弁当|べんとう}や{飲|の}み{物|もの}はもちろん、{公共料金|こうきょうりょうきん}の{支払|しはら}いや{荷物|にもつ}の{発送|はっそう}、コンサートのチケットの{購入|こうにゅう}まで、{生活|せいかつ}に{必要|ひつよう}なことのほとんどが{一|ひと}か{所|しょ}で{済|す}んでしまう。\n\nしかし、その{便利|べんり}さの{裏|うら}には{課題|かだい}もある。{人手不足|ひとでぶそく}により、{深夜|しんや}の{営業|えいぎょう}を{続|つづ}けるのが{難|むずか}しい{店|みせ}が{増|ふ}えているのだ。また、{売|う}れ{残|のこ}った{食品|しょくひん}の{廃棄|はいき}も{問題|もんだい}になっている。{便利|べんり}さを{当|あ}たり{前|まえ}と{考|かんが}えるのではなく、それを{支|ささ}える{人々|ひとびと}や{社会|しゃかい}への{影響|えいきょう}にも{目|め}を{向|む}けるべきだろう。',
+    passage: '{日本|にほん}を{訪|おとず}れた{外国人|がいこくじん}が{驚|おどろ}くもののひとつに、コンビニエンスストアがある。{二十四時間|にじゅうよじかん}{営業|えいぎょう}しているうえに、{弁当|べんとう}や{飲|の}み{物|もの}はもちろん、{公共料金|こうきょうりょうきん}の{支払|しはら}いや{荷物|にもつ}の{発送|はっそう}、コンサートのチケットの{購入|こうにゅう}まで、{生活|せいかつ}に{必要|ひつよう}なことのほとんどが{一|いっ}か{所|しょ}で{済|す}んでしまう。\n\nしかし、その{便利|べんり}さの{裏|うら}には{課題|かだい}もある。{人手不足|ひとでぶそく}により、{深夜|しんや}の{営業|えいぎょう}を{続|つづ}けるのが{難|むずか}しい{店|みせ}が{増|ふ}えているのだ。また、{売|う}れ{残|のこ}った{食品|しょくひん}の{廃棄|はいき}も{問題|もんだい}になっている。{便利|べんり}さを{当|あ}たり{前|まえ}と{考|かんが}えるのではなく、それを{支|ささ}える{人々|ひとびと}や{社会|しゃかい}への{影響|えいきょう}にも{目|め}を{向|む}けるべきだろう。',
     translation: "One of the things that surprises foreigners visiting Japan is the convenience store. Not only are they open 24 hours, but you can take care of almost everything you need for daily life in one place: from boxed lunches and drinks, of course, to paying utility bills, sending parcels and even buying concert tickets.\n\nBut behind that convenience lie challenges. Due to labor shortages, more and more stores find it hard to keep operating late at night. The disposal of unsold food has also become a problem. Rather than taking convenience for granted, we should probably turn our attention to the people who support it and its effects on society.",
     vocab: [
       { word: '営業', reading: 'えいぎょう', meaning: 'business, operation' },

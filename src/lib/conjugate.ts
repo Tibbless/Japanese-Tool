@@ -33,15 +33,15 @@ const GODAN_RULE: Record<string, string> = {
   volitional: 'Godan: final -u → -o, then う (書く → 書こう).', ba: 'Godan: final -u → -e, then ば (書く → 書けば).',
   tara: 'Past (た) + ら.', imperative: 'Godan: final -u → -e (書く → 書け). Blunt; mostly heard in sports, signs and rough speech.',
   prohibitive: 'Dictionary form + な. Very blunt ("Don\'t ~!").', passive: 'Godan: -u → -a, then れる (書く → 書かれる).',
-  causative: 'Godan: -u → -a, then せる (書く → 書かせる).', causpass: 'Godan: -u → -a, then せられる (or the shorter される: 書かされる).',
+  causative: 'Godan: -u → -a, then せる (書く → 書かせる). A shorter colloquial form exists too: 書かす.', causpass: 'Godan: -u → -a, then せられる. In speech the shorter される is more common (書かされる, 待たされる), except for verbs ending in す (話させられる only).',
 };
 const ICHIDAN_RULE: Record<string, string> = {
   masu: 'Ichidan: drop る, add ます.', masen: 'Ichidan: drop る, add ません.', mashita: 'Ichidan: drop る, add ました.',
   masendeshita: 'Ichidan: drop る, add ませんでした.', mashou: 'Ichidan: drop る, add ましょう.', nai: 'Ichidan: drop る, add ない.',
   ta: 'Ichidan: drop る, add た.', nakatta: 'Ichidan: drop る, add なかった.', te: 'Ichidan: drop る, add て. No sound changes.',
-  tai: 'Ichidan: drop る, add たい.', potential: 'Ichidan: drop る, add られる. In speech often shortened to れる (ら抜き言葉: 見れる).',
+  tai: 'Ichidan: drop る, add たい.', potential: 'Ichidan: drop る, add られる. In casual speech it is very often shortened to れる (ら抜き言葉: 見れる, 食べれる). That is common and widely accepted in speech, but られる remains the standard in writing and formal speech.',
   volitional: 'Ichidan: drop る, add よう.', ba: 'Ichidan: drop る, add れば.', tara: 'Ichidan: drop る, add たら.',
-  imperative: 'Ichidan: drop る, add ろ (くれる → くれ).', prohibitive: 'Dictionary form + な.',
+  imperative: 'Ichidan: drop る, add ろ (見ろ). Formal written commands use よ instead (見よ). くれる → くれ.', prohibitive: 'Dictionary form + な.',
   passive: 'Ichidan: drop る, add られる (same as the potential; context tells them apart).', causative: 'Ichidan: drop る, add させる.',
   causpass: 'Ichidan: drop る, add させられる.',
 };
@@ -112,7 +112,7 @@ export function conjugate(written: string, reading: string, cls?: string): Conju
     };
     for (const [key, label, level] of VERB_FORMS) {
       const k = map[key];
-      add(key, label, level, kanji ? '来' + k.slice(1) : k, k, '来る is irregular: its vowel shifts between き, こ and く (きます, こない, くれば). The kanji 来 stays; only its reading changes.', ws, rs);
+      add(key, label, level, kanji ? '来' + k.slice(1) : k, k, key === 'potential' ? '来る → こられる (standard). Casual speech often drops ら: これる.' : '来る is irregular: its vowel shifts between き, こ and く (きます, こない, くれば). The kanji 来 stays; only its reading changes.', ws, rs);
     }
     return { kind: 'kuru', label: 'Irregular verb (来る)', note: 'One of only two truly irregular verbs. The written 来 never changes, but it is read き, こ or く depending on the form.', forms };
   }
@@ -127,13 +127,13 @@ export function conjugate(written: string, reading: string, cls?: string): Conju
       prohibitive: 'するな', passive: 'される', causative: 'させる', causpass: 'させられる',
     };
     for (const [key, label, level] of VERB_FORMS) {
-      add(key, label, level, map[key], map[key], key === 'potential' ? 'する has no regular potential; it uses the separate verb できる.' : 'する is irregular: し・す・さ・せ appear in different forms (します, すれば, させる).', ws, rs);
+      add(key, label, level, map[key], map[key], key === 'potential' ? 'する has no regular potential; it uses the separate verb できる.' : key === 'imperative' ? 'しろ in speech; formal written instructions use せよ (e.g. on exam papers: 答えよ, 説明せよ).' : 'する is irregular: し・す・さ・せ appear in different forms (します, すれば, させる).', ws, rs);
     }
     return {
       kind: 'suru', label: cls === 'vs' ? 'Noun that becomes a verb with する' : 'する verb',
       note: cls === 'vs'
         ? `Add する to make it a verb: ${ws}する "to do ${ws}". Thousands of Sino-Japanese nouns work this way (勉強する, 電話する). You can also say ${ws}をする.`
-        : 'する ("to do") is one of the two irregular verbs. It combines with nouns to form countless verbs.',
+        : cls === 'vs-s' ? 'A する verb with a one-kanji stem. These mix in godan-like forms: 愛する also has 愛さない and 愛せる, and the plain する forms (愛しない) are less common for some verbs.' : 'する ("to do") is one of the two irregular verbs. It combines with nouns to form countless verbs.',
       forms,
     };
   }
@@ -174,7 +174,7 @@ export function conjugate(written: string, reading: string, cls?: string): Conju
       ['ba', 'conditional (なら)', 4, 'なら', 'なら "if it is ~".'],
     ];
     for (const [key, label, level, end, rule] of A) add(key, label, level, end, end, rule, ws, rs);
-    return { kind: 'na-adj', label: 'な-adjective', note: 'な-adjectives behave like nouns: they never change, and the copula (だ/です) does the conjugating. The な comes from classical なる "to be". Many are Sino-Japanese words (便利, 簡単).', forms };
+    return { kind: 'na-adj', label: 'な-adjective', note: 'な-adjectives behave like nouns: they never change, and the copula (だ/です) does the conjugating. The な is what is left of なる, the noun-modifying form of the classical copula なり. Many are Sino-Japanese words (便利, 簡単).', forms };
   }
   return null;
 }

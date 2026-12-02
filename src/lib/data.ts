@@ -9,7 +9,11 @@ export interface Kanji {
   el?: string; // every component at any depth
   la?: string; // look-alike kanji
 }
-export interface Vocab { id: string; w: string; r: string; m: string; l: number; f: number; c?: string }
+export interface Vocab {
+  id: string; w: string; r: string; m: string; l: number; f: number; c?: string;
+  o?: string; // the JLPT list's spelling, when the usual spelling differs
+  ar?: string[]; // other valid readings (JMdict)
+}
 /** Dictionary detail for a word (JMdict senses, Tatoeba examples, pitch accent, reading breakdown). */
 export interface Detail {
   s?: [pos: string, gloss: string, marks?: string, notes?: string, see?: string, ant?: string][];
@@ -17,6 +21,8 @@ export interface Detail {
   x?: [jp: string, en: string, tatoebaId: string, jpAuthor: string, enAuthor: string, form: string][];
   a?: string;
   b?: [text: string, reading: string, type: 'o' | 'k' | 'n' | 'j', change?: '' | 'r' | 's' | 'h', base?: string][];
+  af?: string[]; // other spellings
+  uk?: 1; // usually written in kana
 }
 interface RawUnit { id: string; level: number; index: number; kanji: string[]; vocab: string[] }
 
@@ -163,3 +169,6 @@ export function unitsOfLevel(c: Content, level: number) {
 }
 
 export const splitForms = (s: string) => s.split(/;\s*/).map((x) => x.replace(/\s*\(.*?\)\s*/g, '').trim()).filter(Boolean);
+
+/** Every accepted reading of a word: the main one(s) plus other valid dictionary readings. */
+export const allReadings = (v: Vocab) => [...splitForms(v.r), ...(v.ar ?? [])];

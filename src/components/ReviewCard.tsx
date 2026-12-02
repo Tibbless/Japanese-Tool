@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Content } from '../lib/data';
-import { splitForms } from '../lib/data';
+import { splitForms, allReadings } from '../lib/data';
+import { hasKanji } from '../lib/japanese';
 import { useStore, contextExample } from '../lib/store';
 import { conjugate } from '../lib/conjugate';
 import { Ruby, spokenForm, stripFurigana } from './Ruby';
@@ -50,7 +51,8 @@ export function viewFor(c: Content, id: string, opts: { level: number; reps: num
     if (!v) return null;
     const reading = splitForms(v.r)[0];
     const full = <><div className="ans-main">{v.w}</div>{v.r !== v.w && <div>{v.r}</div>}<div>{v.m}</div></>;
-    if (mode === 'reading') return { tag: 'Reading', prompt: v.w, promptSub: v.m, ask: 'Type the reading', typed: { accept: splitForms(v.r), input: 'kana' }, answer: <div className="ans-main">{v.r}</div>, audio: reading, noteKey: `vocab:${key}` };
+    if (mode === 'reading' && !hasKanji(v.w)) return null; // now shown in kana: nothing to read
+    if (mode === 'reading') return { tag: 'Reading', prompt: v.w, promptSub: v.m, ask: 'Type the reading', typed: { accept: allReadings(v), input: 'kana' }, answer: <div className="ans-main">{v.r}</div>, audio: reading, noteKey: `vocab:${key}` };
     if (mode === 'listen') return { tag: 'Listening', prompt: '', audioFirst: true, ask: 'What does this word mean?', answer: full, audio: reading, noteKey: `vocab:${key}` };
     if (mode === 'conj') {
       const conj = conjugate(splitForms(v.w)[0], reading, v.c);
@@ -71,11 +73,11 @@ export function viewFor(c: Content, id: string, opts: { level: number; reps: num
       const plain = stripFurigana(e[0]);
       return {
         tag: 'In context', prompt: plain.replace(e[5], '＿＿'), promptSub: e[1], ask: 'Which word fills the blank? Type its reading',
-        typed: { accept: [...splitForms(v.r), ...splitForms(v.w)], input: 'kana' }, audio: spokenForm(e[0]), noteKey: `vocab:${key}`,
+        typed: { accept: [...allReadings(v), ...splitForms(v.w)], input: 'kana' }, audio: spokenForm(e[0]), noteKey: `vocab:${key}`,
         answer: <><div className="ans-main jp"><Ruby text={e[0]} /></div><div>{v.w}【{v.r}】 {v.m}</div></>,
       };
     }
-    if (mode === 'produce') return { tag: 'Say it in Japanese', prompt: v.m.split(/[,;]/).slice(0, 3).join(', '), ask: 'Type the Japanese (reading)', typed: { accept: [...splitForms(v.r), ...splitForms(v.w)], input: 'kana' }, answer: full, audio: reading, noteKey: `vocab:${key}` };
+    if (mode === 'produce') return { tag: 'Say it in Japanese', prompt: v.m.split(/[,;]/).slice(0, 3).join(', '), ask: 'Type the Japanese (reading)', typed: { accept: [...allReadings(v), ...splitForms(v.w)], input: 'kana' }, answer: full, audio: reading, noteKey: `vocab:${key}` };
     return { tag: 'Vocab', prompt: v.w, ask: 'Meaning?', answer: <><div className="ans-main">{v.m}</div>{v.r !== v.w && <div>{v.r}</div>}</>, audio: reading, noteKey: `vocab:${key}` };
   }
   if (kind === 'grammar') {

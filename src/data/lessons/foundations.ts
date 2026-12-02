@@ -55,6 +55,7 @@ Length changes meaning: おばさん (aunt) vs おばあさん (grandmother); �
 In hiragana a long vowel is written by adding a vowel: おかあさん, おにいさん. Two spelling quirks come from history:
 - Long **o** is usually written おう: とうきょう (tōkyō), not とおきょお.
 - Long **e** is usually えい: せんせい is pronounced "sensē".
+- Exceptions to learn as you meet them: some native words write long o with **おお** (おおきい 大きい, とおい 遠い, おおい 多い, とおる 通る, とお 十, こおり 氷) because they once had an h-sound in the middle (おほきい). A few words write long e with ええ (ええ "yes", おねえさん). When in doubt, おう and えい are the common spellings.
 
 In katakana, long vowels use a bar: コーヒー.
 
@@ -121,6 +122,7 @@ A small circle turns the は-row into p: ぱ ぴ ぷ ぺ ぽ. Why does h pair wi
 ぢ and づ are pronounced exactly like じ and ず today. The rule for spelling:
 - Use **じ / ず** normally.
 - Use **ぢ / づ** only when a word is built from ち/つ: 鼻血 はなぢ (鼻 + 血 ち), 三日月 みかづき (月 つき), and repeated sounds like つづく, ちぢむ.
+- A few compounds no longer felt as compounds are written with じ/ず instead: 稲妻 いなずま, 世界中 せかいじゅう, and for some words both spellings are officially allowed (いなづま also appears). When unsure, じ/ず is the safe modern choice.
 
 That's the second time history shapes spelling: the kana remembers the original sound.
 
@@ -161,6 +163,9 @@ Long loans get clipped, often to four beats: パーソナルコンピュータ�
 
 ### Wasei-eigo: made-in-Japan English
 Some "English" words were coined in Japan and mean nothing (or something else) to English speakers: サラリーマン (salaried office worker), マンション (apartment, not mansion), ノートパソコン (laptop), ペーパードライバー (someone licensed who never drives). The dictionary in this app flags these.
+
+### ヴ and other new combinations
+Katakana added combinations for foreign sounds: ティ (ti), ファ (fa), ウィ (wi), and ヴ for "v". Usage varies: violin is written バイオリン far more often than ヴァイオリン, and most Japanese speakers pronounce ヴ as b. Many words have both spellings (コンピューター / コンピュータ): newer government and newspaper style tends to keep the final ー.
 
 ### Not only loanwords
 Katakana also writes foreign names, animal and plant names in science, onomatopoeia in manga (ドキドキ), and emphasis, like italics in English.`,

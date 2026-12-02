@@ -56,6 +56,7 @@ interface StoreState {
   learnCards: (ids: string[], grade: Grade, ms: number) => void;
   seedCards: (ids: string[], grade: Grade) => void;
   gradeCard: (id: string, grade: Grade, ms?: number) => void;
+  dropCard: (id: string) => void;
   logActivity: (k: keyof DayLog, n?: number) => void;
   setNote: (key: string, text: string) => void;
   markLesson: (id: string) => void;
@@ -207,6 +208,8 @@ export const useStore = create<StoreState>()(
             ...dayWith({ reviews: 1, correct: pass ? 1 : 0, rv: wasReview ? 1 : 0, rvPass: wasReview && pass ? 1 : 0, ms: t }),
           });
         },
+        /** Removes a card that no longer applies (e.g. a reading card for a word now written in kana). */
+        dropCard: (id) => { const cards = { ...get().cards }; delete cards[id]; set({ cards }); },
         logActivity: (k, n = 1) => set(dayWith({ [k]: n })),
         setNote: (key, text) => set({ notes: { ...get().notes, [key]: text } }),
         practiceAnswer: (item, ok) => {

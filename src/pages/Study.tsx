@@ -60,7 +60,7 @@ function Session({ content }: { content: Content }) {
     return (
       <div className="page review">
         <SessionBar label={mode === 'leeches' ? 'Leech practice' : 'Reviews'} left={`${queue.length} left`} spent={spentMin} budget={budgetMin} next={mode === 'today' && newItems.length ? `then ${newItems.length} new` : undefined} />
-        <ReviewCard key={`${queue[0]}-${stats.reviews}`} content={content} id={queue[0]} onGraded={graded} onSkip={() => setQueue((q) => { const n = q.slice(1); if (!n.length) afterReviews(); return n; })} />
+        <ReviewCard key={`${queue[0]}-${stats.reviews}`} content={content} id={queue[0]} onGraded={graded} onSkip={() => { store.dropCard(queue[0]); setQueue((q) => { const n = q.slice(1); if (!n.length) afterReviews(); return n; }); }} />
         {mode === 'today' && <p className="center"><button className="link small" onClick={afterReviews}>Skip to {newItems.length ? 'new items' : 'summary'} →</button></p>}
       </div>
     );

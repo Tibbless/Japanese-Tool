@@ -1,9 +1,9 @@
 // Builds checkpoint / exam / practice questions from study items.
 import type { Content, Kanji, Unit, Vocab } from './data';
-import { splitForms } from './data';
+import { splitForms, allReadings } from './data';
 import { GRAMMAR, grammarById, clozeParts, type GrammarPoint } from '../data/grammar';
 import { KANA_GROUPS, ALL_KANA, type KanaChar } from '../data/kana';
-import { hasKanji, sample, shuffle } from './japanese';
+import { hasKanji, sample, shuffle, meaningsOverlap } from './japanese';
 
 export interface Question {
   id: string;
@@ -38,7 +38,9 @@ export function kanaQuestion(k: KanaChar, pool: KanaChar[] = ALL_KANA, typed = t
 }
 
 export function kanaListenQuestion(k: KanaChar, pool: KanaChar[]): Question {
-  const { options, answer } = choice(k.kana, distinct(k.kana, pool.map((p) => p.kana)));
+  // kana that sound identical (じ/ぢ, ず/づ, お/を) can't be told apart by ear
+  const sameSound = (p: KanaChar) => p.romaji === k.romaji || (p.alt ?? []).includes(k.romaji) || (k.alt ?? []).includes(p.romaji);
+  const { options, answer } = choice(k.kana, distinct(k.kana, pool.filter((p) => !sameSound(p)).map((p) => p.kana)));
   return { id: `kana-l:${k.kana}`, instruction: 'Listen and pick the kana', main: '', audio: k.kana, kind: 'choice', options, answer, reveal: `${k.kana} (${k.romaji})`, skill: 'listening' };
 }
 
@@ -47,14 +49,15 @@ export function vocabQuestions(v: Vocab, pool: Vocab[]): Question[] {
   const m = meaningOf(v);
   const form = splitForms(v.w)[0];
   const reading = splitForms(v.r)[0];
-  const others = pool.filter((p) => p.id !== v.id);
+  // never offer a wrong answer that also fits (synonyms, same word in another spelling)
+  const others = pool.filter((p) => p.id !== v.id && !meaningsOverlap(p.m, v.m) && splitForms(p.w)[0] !== form);
   const reveal = `${form}${form !== reading ? `【${reading}】` : ''}: ${m}`;
   {
     const { options, answer } = choice(m, distinct(m, others.map(meaningOf)));
     qs.push({ id: `vm:${v.id}`, instruction: 'What does this word mean?', main: form, audio: reading, kind: 'choice', options, answer, reveal, card: `vocab:${v.id}:meaning`, skill: 'vocab' });
   }
   if (hasKanji(form)) {
-    qs.push({ id: `vr:${v.id}`, instruction: 'Type the reading in hiragana', main: form, sub: m, kind: 'type', accept: splitForms(v.r), input: 'kana', reveal, card: `vocab:${v.id}:reading`, skill: 'kanji' });
+    qs.push({ id: `vr:${v.id}`, instruction: 'Type the reading in hiragana', main: form, sub: m, kind: 'type', accept: allReadings(v), input: 'kana', reveal, card: `vocab:${v.id}:reading`, skill: 'kanji' });
   }
   {
     const { options, answer } = choice(form, distinct(form, others.map((o) => splitForms(o.w)[0])));
@@ -68,7 +71,7 @@ export function vocabQuestions(v: Vocab, pool: Vocab[]): Question[] {
 }
 
 export function kanjiQuestions(k: Kanji, pool: Kanji[]): Question[] {
-  const others = pool.filter((p) => p.c !== k.c);
+  const others = pool.filter((p) => p.c !== k.c && !meaningsOverlap(p.m, k.m));
   const m = k.m.slice(0, 2).join(', ');
   const reveal = `${k.c}: ${k.m.slice(0, 3).join(', ')} · ${[...k.on, ...k.kun].slice(0, 4).join('、')}`;
   const qs: Question[] = [];
@@ -76,9 +79,12 @@ export function kanjiQuestions(k: Kanji, pool: Kanji[]): Question[] {
     const { options, answer } = choice(m, distinct(m, others.map((o) => o.m.slice(0, 2).join(', '))));
     qs.push({ id: `km:${k.c}`, instruction: 'What does this kanji mean?', main: k.c, kind: 'choice', options, answer, reveal, card: `kanji:${k.c}:meaning`, skill: 'kanji' });
   }
-  const rd = (k.on[0] ?? k.kun[0]?.replace(/\..*/, '').replace(/-/g, ''));
+  const clean = (r: string) => r.replace(/\..*/, '').replace(/-/g, '');
+  const own = new Set([...k.on, ...k.kun].map(clean));
+  const rd = k.on[0] ?? (k.kun[0] ? clean(k.kun[0]) : undefined);
   if (rd) {
-    const { options, answer } = choice(rd, distinct(rd, others.map((o) => o.on[0] ?? o.kun[0]?.replace(/\..*/, '').replace(/-/g, '') ?? '')));
+    // a distractor must not be another valid reading of this kanji
+    const { options, answer } = choice(rd, distinct(rd, others.map((o) => o.on[0] ?? (o.kun[0] ? clean(o.kun[0]) : '')).filter((r) => !own.has(r))));
     qs.push({ id: `kr:${k.c}`, instruction: 'Which is a reading of this kanji?', main: k.c, kind: 'choice', options, answer, reveal, skill: 'kanji' });
   }
   return qs;
@@ -87,8 +93,9 @@ export function kanjiQuestions(k: Kanji, pool: Kanji[]): Question[] {
 export function grammarQuestion(g: GrammarPoint, pool: GrammarPoint[] = GRAMMAR, exampleIndex?: number): Question {
   const ex = g.examples[exampleIndex ?? Math.floor(Math.random() * g.examples.length)] ?? g.examples[0];
   const [before, target, after] = clozeParts(ex.jp);
-  const near = pool.filter((p) => p.id !== g.id && Math.abs(p.level - g.level) <= 1);
-  const { options, answer } = choice(target, distinct(target, near.map((p) => clozeParts(p.example)[1])));
+  // exclude related points (often near-synonyms that would also fit) and same-meaning points
+  const near = pool.filter((p) => p.id !== g.id && Math.abs(p.level - g.level) <= 1 && !g.see.includes(p.id) && !p.see.includes(g.id) && !meaningsOverlap(p.meaning, g.meaning));
+  const { options, answer } = choice(target, distinct(target, near.flatMap((p) => p.examples.map((e) => clozeParts(e.jp)[1])).filter((t) => t !== target)));
   return {
     id: `g:${g.id}`, instruction: 'Fill in the blank', main: `${before}＿＿${after}`, sub: ex.en, kind: 'choice', options, answer,
     reveal: `${g.pattern}: ${g.meaning}`, card: `grammar:${g.id}:cloze`, skill: 'grammar',
@@ -146,21 +153,21 @@ export function produceQuestion(v: Vocab): Question {
   const reading = splitForms(v.r)[0];
   return {
     id: `vp:${v.id}`, instruction: 'How do you say this in Japanese? Type the reading', main: meaningOf(v), kind: 'type',
-    accept: [...splitForms(v.r), ...splitForms(v.w)], input: 'kana', audio: reading,
+    accept: [...allReadings(v), ...splitForms(v.w)], input: 'kana', audio: reading,
     reveal: `${form}${form !== reading ? `【${reading}】` : ''}: ${v.m}`, card: `vocab:${v.id}:produce`, skill: 'vocab',
   };
 }
 
 /** Reverse kanji recognition: meaning → pick the kanji. */
 export function kanjiFromMeaning(k: Kanji, pool: Kanji[]): Question {
-  const others = pool.filter((p) => p.c !== k.c);
+  const others = pool.filter((p) => p.c !== k.c && !meaningsOverlap(p.m, k.m));
   const { options, answer } = choice(k.c, distinct(k.c, others.map((o) => o.c)));
   return { id: `kc:${k.c}`, instruction: 'Which kanji means…', main: k.m.slice(0, 3).join(', '), kind: 'choice', options, answer, reveal: `${k.c}: ${k.m.slice(0, 3).join(', ')}`, skill: 'kanji' };
 }
 
 /** Grammar: meaning → pick the pattern. */
 export function grammarFromMeaning(g: GrammarPoint, pool: GrammarPoint[] = GRAMMAR): Question {
-  const near = pool.filter((p) => p.id !== g.id && Math.abs(p.level - g.level) <= 1);
+  const near = pool.filter((p) => p.id !== g.id && Math.abs(p.level - g.level) <= 1 && !g.see.includes(p.id) && !p.see.includes(g.id) && !meaningsOverlap(p.meaning, g.meaning));
   const { options, answer } = choice(g.pattern, distinct(g.pattern, near.map((p) => p.pattern)));
   return { id: `gm:${g.id}`, instruction: 'Which grammar expresses…', main: g.meaning, sub: g.formation, kind: 'choice', options, answer, reveal: `${g.pattern}: ${g.meaning}`, skill: 'grammar' };
 }

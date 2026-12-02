@@ -52,7 +52,7 @@ export function PitchAccent({ reading, accent }: { reading: string; accent: stri
         {pts.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={4} className={i === m.length ? 'pitch-dot particle' : 'pitch-dot'} />)}
         {cells.map((c, i) => <text key={i} x={i * W + W / 2} y={H + 14} textAnchor="middle" className={i === m.length ? 'pitch-mora particle' : 'pitch-mora'}>{c}</text>)}
       </svg>
-      <div className="small muted">Pitch: {PITCH_NAMES[type]} [{accent}]. The last dot is a following particle (が), which shows where the pitch drops.</div>
+      <div className="small muted">Pitch (Tokyo standard): {PITCH_NAMES[type]} [{accent}]{accent.includes(',') ? `; also said as [${accent.split(',').slice(1).join(', ')}]` : ''}. The last dot is a following particle (が), which shows where the pitch drops. Regional accents differ.</div>
     </div>
   );
 }
@@ -78,12 +78,12 @@ export function WordInsights({ v, content }: { v: Vocab; content: Content }) {
       const types = kanjiSegs.map((s) => s[2]).join('');
       if (/^o+$/.test(types)) notes.push(<>All on'yomi: a <b>kango 漢語</b> (Sino-Japanese compound). Each kanji keeps its Chinese-derived reading, the usual pattern for compound nouns and formal, abstract vocabulary.</>);
       else if (/^k+$/.test(types)) notes.push(<>All kun'yomi: a native Japanese word (<b>wago 和語</b>) written with kanji for meaning. Wago tend to feel softer and more everyday than kango.</>);
-      else if (types === 'ok') notes.push(<>Mixed reading on'yomi + kun'yomi, called <b>jūbako-yomi 重箱読み</b> after the word 重箱 (じゅう + ばこ) that has the same pattern. Mixed readings are the exception, so this word is worth noting.</>);
-      else if (types === 'ko') notes.push(<>Mixed reading kun'yomi + on'yomi, called <b>yutō-yomi 湯桶読み</b> after 湯桶 (ゆ + とう). Mixed readings are the exception, so this word is worth noting.</>);
+      else if (types === 'ok') notes.push(<>Mixed reading on'yomi + kun'yomi, called <b>jūbako-yomi 重箱読み</b> after the word 重箱 (じゅう + ばこ) that has the same pattern. Mixed readings are less common than on+on or kun+kun, so this word is worth noting.</>);
+      else if (types === 'ko') notes.push(<>Mixed reading kun'yomi + on'yomi, called <b>yutō-yomi 湯桶読み</b> after 湯桶 (ゆ + とう). Mixed readings are less common than on+on or kun+kun, so this word is worth noting.</>);
     }
     for (const s of b) {
       if (s[3] === 'r') notes.push(<><b>Rendaku 連濁</b>: {s[0]} is normally {s[4]}, but becomes {s[1]} here. In compounds the second part's first consonant often becomes voiced (か→が, さ→ざ, た→だ, は→ば), which makes the word flow as one unit: 手 + 紙 = てがみ.</>);
-      if (s[3] === 's') notes.push(<><b>Gemination 促音便</b>: {s[0]} is normally {s[4]}, but its last sound merges into a small っ before the next consonant ({s[4]} → {s[1]}). That's why 学校 is がっこう, not がくこう.</>);
+      if (s[3] === 's') notes.push(<><b>Gemination 促音化</b>: {s[0]} is normally {s[4]}, but its last sound merges into a small っ before the next consonant ({s[4]} → {s[1]}). That's why 学校 is がっこう, not がくこう.</>);
       if (s[3] === 'h') notes.push(<><b>Handakuten shift</b>: {s[0]} {s[4]} becomes {s[1]}. After っ or ん, an h-sound turns into p (一本 いっぽん, 散歩 さんぽ).</>);
     }
     const hasOkurigana = b.length >= 2 && (b[0][2] === 'o' || b[0][2] === 'k') && b[b.length - 1][2] === 'n' && (v.c?.startsWith('v') || v.c?.startsWith('adj-i'));
@@ -120,8 +120,18 @@ export function WordInsights({ v, content }: { v: Vocab; content: Content }) {
   }, [content, v.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const homophones = (content.byReading.get(reading) ?? []).filter((o) => o.id !== v.id && o.w !== v.w).slice(0, 5);
 
+  const spellings = (d.af?.length || v.ar?.length) ? (
+    <p className="alts small">
+      {d.uk ? <>✍️ <b>Usually written in kana.</b> Kanji spelling{d.af && d.af.length > 1 ? 's' : ''}: <span className="jp">{d.af?.join('、')}</span> (seen in formal, older or literary writing). </>
+        : d.af?.length ? <>✍️ <b>Also written:</b> <span className="jp">{d.af.join('、')}</span>. Alternative spellings; some carry a slightly different nuance, so check the meanings. </> : null}
+      {v.ar?.length ? <>🗣️ <b>Other readings:</b> <span className="jp">{v.ar.join('、')}</span>{' '}(these can differ in formality, frequency or sense; this card teaches {reading}).</> : null}
+      {v.o && !d.uk ? <> The JLPT list spells it {v.o}; {form} is the standard spelling.</> : null}
+    </p>
+  ) : null;
+
   return (
     <div className="insights">
+      {spellings}
       {b && b[0][2] !== 'j' && b.some((s) => s[2] !== 'n') && (
         <div className="breakdown">
           {b.map((s, i) => (
@@ -234,7 +244,7 @@ export function KanjiInsights({ k, content }: { k: Kanji; content: Content }) {
   if (phonComp) {
     kind = <>A <b>semantic–phonetic compound (形声文字)</b>: {sem.map((c) => `${c[0]} "${c[1].toLowerCase()}"`).join(' + ') || 'one part'} hints at the meaning, while {phonComp[0]} {phonComp[1] ? `"${phonComp[1].toLowerCase()}"` : ''} was chosen for its <b>sound</b>{k.on[0] ? <> (→ {k.on[0]})</> : null}. Most kanji are built this way, so once you know a sound part you can often guess the on'yomi of kanji you've never seen.</>;
   } else if (cp.length >= 2) {
-    kind = <>A <b>compound ideograph (会意文字)</b>: its parts combine their meanings: {cp.map((c) => `${c[0]} "${c[1].toLowerCase()}"`).join(' + ')} → {k.m[0].toLowerCase()}. Turn the parts into a little scene to remember it.</>;
+    kind = <>Likely a <b>compound ideograph (会意文字)</b> (no sound part is marked): its parts combine their meanings: {cp.map((c) => `${c[0]} "${c[1].toLowerCase()}"`).join(' + ')} → {k.m[0].toLowerCase()}. Turn the parts into a little scene to remember it.</>;
   } else if (k.s <= 6) {
     kind = <>A <b>basic form</b>, likely a pictograph (象形文字) or simple indicator. It's a building block: learning it well pays off in every kanji that contains it.</>;
   }

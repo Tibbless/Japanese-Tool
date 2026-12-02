@@ -34,7 +34,7 @@ export default function Dictionary() {
       if (lvOk(k.l) && match(k.c, ...k.m, ...k.on, ...k.kun) && (!onlyLearned || cards[cardId('kanji', k.c, 'meaning')])) out.push({ kind: 'kanji', key: k.c, label: k.c, sub: k.m.slice(0, 3).join(', '), level: k.l });
     }
     if (kind === 'all' || kind === 'vocab') for (const v of content.vocab.values()) {
-      if (lvOk(v.l) && match(v.w, v.r, v.m) && (!onlyLearned || cards[cardId('vocab', v.id, 'meaning')])) out.push({ kind: 'vocab', key: v.id, label: v.w, sub: `${v.r !== v.w ? v.r + ' · ' : ''}${v.m}`, level: v.l });
+      if (lvOk(v.l) && match(v.w, v.r, v.m, v.o ?? '', ...(v.ar ?? [])) && (!onlyLearned || cards[cardId('vocab', v.id, 'meaning')])) out.push({ kind: 'vocab', key: v.id, label: v.w, sub: `${v.r !== v.w ? v.r + ' · ' : ''}${v.m}`, level: v.l });
     }
     if (kind === 'all' || kind === 'grammar') for (const g of GRAMMAR) {
       if (lvOk(g.level) && match(g.pattern, g.meaning, g.example) && (!onlyLearned || cards[cardId('grammar', g.id, 'cloze')])) out.push({ kind: 'grammar', key: g.id, label: g.pattern, sub: g.meaning, level: g.level });

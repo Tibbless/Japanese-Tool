@@ -61,6 +61,13 @@ The **Today** button is the main way to study. It builds one session that fits y
 | **Speaking** | Shadowing real Tatoeba sentences and grammar examples with text-to-speech (normal and slow) and pronunciation scoring. |
 | **Dictionary** | Search kanji, words and grammar by English, romaji, kana or kanji; every connection in a card links back here. |
 
+### Spellings, readings and variants
+Where Japanese has an older and a modern form, the common one is taught and the other is mentioned:
+- Words JMdict marks as usually written in kana are shown in kana (ある, ください, いろいろ), with the kanji spelling noted. Nonstandard spellings in the JLPT source lists are replaced by the standard one (卒直 → 率直), and other valid spellings are listed. Duplicate list items for the same word are merged.
+- Other valid readings are shown and accepted in typed answers (日本 にほん/にっぽん, 昨日 きのう/さくじつ).
+- Numbers accept both forms where both are in use (10分 じゅっぷん/じっぷん, 7 なな/しち, 7時 しちじ/ななじ, 20歳 はたち), with notes on which is standard.
+- Conjugation and grammar notes cover spoken vs written variants (ら抜き 見れる, しろ/せよ, ている/てる, ません/ないです, ありうる/ありえる).
+
 ### Card types in reviews
 Each item starts with a recognition card, and harder cards unlock as the memory stabilizes: listening (~1 week), production from English (~3 weeks), conjugation for verbs and adjectives (~2 weeks), the word in a real sentence (~1 month), and handwriting for kanji and kana. Grammar cards rotate through different example sentences.
 

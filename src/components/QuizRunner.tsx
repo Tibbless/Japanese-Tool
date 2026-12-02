@@ -8,6 +8,11 @@ import { Rating } from '../lib/srs';
 
 export function checkTyped(q: Question, typed: string) {
   if (q.input === 'digits') return (q.accept ?? []).some((a) => a === typed.replace(/[^0-9]/g, ''));
+  const heard = (q as Question & { heard?: string }).heard;
+  if (heard) {
+    const ph = (x: string) => normKana(x).replace(/は/g, 'わ').replace(/へ/g, 'え').replace(/を/g, 'お').replace(/ぢ/g, 'じ').replace(/づ/g, 'ず');
+    if (ph(typed) === ph(heard)) return true;
+  }
   return q.input === 'romaji'
     ? (q.accept ?? []).some((a) => a.toLowerCase() === typed.trim().toLowerCase())
     : (q.accept ?? []).some((a) => normKana(a) === normKana(typed));

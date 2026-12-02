@@ -5,7 +5,7 @@ import { splitForms } from './data';
 import type { Question } from './quiz';
 import { kanjiQuestions, kanjiFromMeaning, vocabQuestions, produceQuestion, grammarQuestion, grammarFromMeaning } from './quiz';
 import { GRAMMAR, type GrammarPoint } from '../data/grammar';
-import { parseFurigana, shuffle, sample, hasKanji, toHiragana } from './japanese';
+import { parseFurigana, shuffle, sample, hasKanji, toHiragana, meaningsOverlap } from './japanese';
 import { conjugate } from './conjugate';
 import { randomNumberItem, numberDistractors } from './numbers';
 import { pendingItems, currentUnit } from './progress';
@@ -23,6 +23,7 @@ export interface PQ extends Omit<Question, 'kind'> {
   pairs?: [string, string][]; // match
   item?: string; // item key for weak-spot tracking
   rule?: string; // extra explanation after answering
+  heard?: string; // dictation: phonetic spelling also accepted
 }
 
 export interface Ctx {
@@ -116,7 +117,9 @@ const dictation: Gen = (c) => {
   if (!pool.length) return null;
   const s = pick(pool);
   const kana = spoken(s.jp).replace(/[。、！？!?「」]/g, '');
-  return { id: `pd:${s.jp}`, label: 'Dictation', instruction: 'Listen and type what you hear (in kana)', main: '', sub: s.en, kind: 'type', input: 'kana', accept: [kana, strip(s.jp)], audio: spoken(s.jp), reveal: strip(s.jp), skill: 'listening', item: `vocab:${s.v.id}` };
+  // the particles は/へ/を are heard as わ/え/お; accept either spelling
+  const heard = kana.replace(/は/g, 'わ').replace(/へ/g, 'え').replace(/を/g, 'お').replace(/ぢ/g, 'じ').replace(/づ/g, 'ず');
+  return { id: `pd:${s.jp}`, label: 'Dictation', instruction: 'Listen and type what you hear (in kana)', main: '', sub: s.en, kind: 'type', input: 'kana', accept: [kana, strip(s.jp)], heard, audio: spoken(s.jp), reveal: strip(s.jp), skill: 'listening', item: `vocab:${s.v.id}` };
 };
 const readingInContext: Gen = (c) => {
   const pool = sentencePool(c).filter((s) => s.jp.includes('{'));
@@ -141,7 +144,7 @@ const wordCloze: Gen = (c) => {
     const form = x?.[5];
     if (!form || !strip(s.jp).includes(form)) continue;
     const posOf = (v: Vocab) => (c.content.dict.get(v.id)?.s?.[0]?.[0] ?? '').split(',')[0];
-    const same = c.vocab.filter((o) => o.id !== s.v.id && posOf(o) === posOf(s.v) && !o.w.includes(form)).map((o) => splitForms(o.w)[0]);
+    const same = c.vocab.filter((o) => o.id !== s.v.id && posOf(o) === posOf(s.v) && !o.w.includes(form) && !meaningsOverlap(o.m, s.v.m)).map((o) => splitForms(o.w)[0]);
     if (same.length < 3) continue;
     const { options, answer } = choice(form, sample(same, 5));
     const plain = strip(s.jp).replace(form, '＿＿');
@@ -185,10 +188,11 @@ const matchPairs: Gen = (c) => {
   const useKanji = Math.random() < 0.35 && kanjiPool(c).length >= 5;
   if (useKanji) {
     const ks = sample(kanjiPool(c), 5);
+    if (ks.some((a, i) => ks.some((b, j) => i < j && meaningsOverlap(a.m[0], b.m[0])))) return null;
     return { id: `pmk:${ks.map((k) => k.c).join('')}`, label: 'Match', instruction: 'Match each kanji with its meaning', main: '', kind: 'match', pairs: ks.map((k) => [k.c, k.m[0]]), reveal: ks.map((k) => `${k.c} ${k.m[0]}`).join(' · '), skill: 'kanji' };
   }
   const vs = sample(vocabPool(c), 5);
-  if (vs.length < 4 || new Set(vs.map(m1)).size !== vs.length) return null;
+  if (vs.length < 4 || vs.some((a, i) => vs.some((b, j) => i < j && (meaningsOverlap(a.m, b.m) || a.r === b.r)))) return null;
   const byReading = Math.random() < 0.4 && vs.every((v) => hasKanji(v.w));
   return {
     id: `pmv:${vs.map((v) => v.id).join()}`, label: 'Match', instruction: byReading ? 'Match each word with its reading' : 'Match each word with its meaning', main: '', kind: 'match',
@@ -201,7 +205,9 @@ const trueFalse: Gen = (c) => {
     const v = pick(vocabPool(c));
     if (!v) return null;
     const truth = Math.random() < 0.5;
-    const shown = truth ? m3(v) : m3(pick(c.vocab.filter((o) => o.id !== v.id && m1(o) !== m1(v))));
+    const wrongs = c.vocab.filter((o) => o.id !== v.id && !meaningsOverlap(o.m, v.m));
+    if (!truth && !wrongs.length) return null;
+    const shown = truth ? m3(v) : m3(pick(wrongs));
     return { id: `ptv:${v.id}`, label: 'True or false', instruction: 'True or false?', main: splitForms(v.w)[0], statement: `means "${shown}"`, truth, kind: 'tf', audio: splitForms(v.r)[0], reveal: `${v.w}【${v.r}】 ${v.m}`, skill: 'vocab', item: `vocab:${v.id}` };
   }
   if (r < 0.85) {
@@ -217,7 +223,7 @@ const trueFalse: Gen = (c) => {
   const g = pick(grammarPool(c));
   if (!g) return null;
   const truth = Math.random() < 0.5;
-  const shown = truth ? g.meaning : pick(GRAMMAR.filter((o) => o.id !== g.id && o.level >= g.level - 1)).meaning;
+  const shown = truth ? g.meaning : pick(GRAMMAR.filter((o) => o.id !== g.id && o.level >= g.level - 1 && !g.see.includes(o.id) && !meaningsOverlap(o.meaning, g.meaning))).meaning;
   return { id: `ptg:${g.id}`, label: 'True or false', instruction: 'True or false?', main: g.pattern, statement: `means "${shown}"`, truth, kind: 'tf', reveal: `${g.pattern}: ${g.meaning}`, skill: 'grammar', item: `grammar:${g.id}` };
 };
 const homophone: Gen = (c) => {
@@ -225,7 +231,8 @@ const homophone: Gen = (c) => {
   if (!candidates.length) return null;
   const v = pick(candidates);
   const r = splitForms(v.r)[0];
-  const others = (c.content.byReading.get(r) ?? []).filter((o) => hasKanji(o.w) && o.w !== v.w && !/[～〜]/.test(o.w)).map((o) => splitForms(o.w)[0]);
+  const others = (c.content.byReading.get(r) ?? []).filter((o) => hasKanji(o.w) && o.w !== v.w && !/[～〜]/.test(o.w) && !meaningsOverlap(o.m, v.m)).map((o) => splitForms(o.w)[0]);
+  if (!others.length) return null;
   const { options, answer } = choice(splitForms(v.w)[0], others);
   return { id: `ph:${v.id}`, label: 'Same sound', instruction: `${r}: which spelling means "${m3(v)}"?`, main: r, kind: 'choice', options, answer, audio: r, reveal: `${v.w} = ${v.m}`, skill: 'kanji', item: `vocab:${v.id}`, rule: 'Same sound, different kanji: the kanji carry the meaning that speech leaves ambiguous.' };
 };
