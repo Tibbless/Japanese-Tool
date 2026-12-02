@@ -180,7 +180,9 @@ const stem = (w) => (w.length > 4 ? w.replace(/(ing|ed|es|s)$/, '') : w);
 const meaningWords = (s) => {
   const main = s.toLowerCase().replace(/\(.*?\)/g, ' ').split(/[^a-z]+/).filter((w) => w.length > 1 && !STOP.has(w)).map(stem);
   const paren = (s.toLowerCase().match(/\(.*?\)/g) ?? []).join(' ').split(/[^a-z]+/).filter((w) => w.length > 2 && !STOP.has(w)).map(stem);
-  return [...new Set(main)].map((w) => [w, 1]).concat([...new Set(paren)].filter((w) => !main.includes(w)).map((w) => [w, 0.5]));
+  // the first-listed meaning is the main one ("coat; court (e.g., tennis)" is mainly a coat)
+  const first = new Set(s.toLowerCase().split(/[;,]/)[0].replace(/\(.*?\)/g, ' ').split(/[^a-z]+/).map(stem));
+  return [...new Set(main)].map((w) => [w, first.has(w) ? 2 : 1]).concat([...new Set(paren)].filter((w) => !main.includes(w)).map((w) => [w, 0.5]));
 };
 function overlap(m, gloss) {
   const a = meaningWords(m);
