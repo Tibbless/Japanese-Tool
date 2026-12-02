@@ -4,6 +4,8 @@ import { useContent, sectionsOf, sectionItems, cardsForSection, isPassed, isUnlo
 import { useStore } from '../lib/store';
 import { LEVEL_NAMES, type Content, type Unit } from '../lib/data';
 import { Learn, ItemView } from '../components/Learn';
+import { lessonsForUnit } from '../data/lessons';
+import { LessonView } from '../components/LessonView';
 import { grammarById } from '../data/grammar';
 import { QuizRunner, type QuizResult } from '../components/QuizRunner';
 import { Rating } from '../lib/srs';
@@ -12,7 +14,7 @@ import { unitCheckpoint, levelExam, PASS_UNIT, PASS_EXAM, type Question } from '
 const SECTION_LABEL: Record<Section, string> = { kana: 'Kana', kanji: 'Kanji', vocab: 'Vocabulary', grammar: 'Grammar' };
 const BATCH = 8;
 
-type Mode = { t: 'overview' } | { t: 'learn'; section: Section; items: Item[] } | { t: 'browse'; section: Section } | { t: 'checkpoint'; qs: Question[] } | { t: 'result'; r: QuizResult };
+type Mode = { t: 'lesson'; id: string } | { t: 'overview' } | { t: 'learn'; section: Section; items: Item[] } | { t: 'browse'; section: Section } | { t: 'checkpoint'; qs: Question[] } | { t: 'result'; r: QuizResult };
 
 export default function UnitPage() {
   const { id = '' } = useParams();
@@ -29,6 +31,16 @@ export default function UnitPage() {
   const progress = s.units[u.id];
 
   const startCheckpoint = () => setMode({ t: 'checkpoint', qs: u.kind === 'exam' ? levelExam(content, u.level) : unitCheckpoint(content, u) });
+
+  if (mode.t === 'lesson') {
+    const l = lessonsForUnit(u.id).find((x) => x.id === mode.id)!;
+    return (
+      <div className="page">
+        <Back onClick={() => setMode({ t: 'overview' })} label={u.title} />
+        <LessonView key={l.id} lesson={l} onDone={() => setMode({ t: 'overview' })} />
+      </div>
+    );
+  }
 
   if (mode.t === 'learn') {
     return (
@@ -131,6 +143,12 @@ export default function UnitPage() {
       <Back onClick={() => nav('/path')} label="Path" />
       <h1>{u.title} {isPassed(u, s.units, s.exams) && <span className="tag ok">✓ passed</span>}</h1>
       <p className="muted">The easiest way through is <Link to="/study">Today's session</Link>, which feeds you new items from this unit at a sustainable pace alongside your reviews. You can also learn a section directly here. Each item is shown once, recalled twice at growing gaps, then joins your reviews.</p>
+      {lessonsForUnit(u.id).map((l) => (
+        <div key={l.id} className={`card lesson-card ${s.lessons[l.id] ? 'done' : ''}`}>
+          <div><h3>📘 {l.title} {s.lessons[l.id] && '✓'}</h3><p className="muted">{l.summary}</p></div>
+          <button className={s.lessons[l.id] ? '' : 'primary'} onClick={() => setMode({ t: 'lesson', id: l.id })}>{s.lessons[l.id] ? 'Read again' : 'Read the lesson'}</button>
+        </div>
+      ))}
       <div className="sections">
         {sections.map((sec) => {
           const all = sectionItems(content, u, sec);

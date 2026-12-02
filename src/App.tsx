@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom';
 import { useHydrated, useStore } from './lib/store';
 import { buildReviewQueue } from './lib/planner';
@@ -5,20 +6,24 @@ import Dashboard from './pages/Dashboard';
 import PathPage from './pages/Path';
 import UnitPage from './pages/Unit';
 import Study from './pages/Study';
-import Writing from './pages/Writing';
-import Typing from './pages/Typing';
-import Speaking from './pages/Speaking';
-import Reading from './pages/Reading';
-import Dictionary from './pages/Dictionary';
-import SettingsPage from './pages/Settings';
+const Writing = lazy(() => import('./pages/Writing'));
+const Typing = lazy(() => import('./pages/Typing'));
+const Speaking = lazy(() => import('./pages/Speaking'));
+const Reading = lazy(() => import('./pages/Reading'));
+const Dictionary = lazy(() => import('./pages/Dictionary'));
+const SettingsPage = lazy(() => import('./pages/Settings'));
+const Conjugation = lazy(() => import('./pages/Conjugation'));
+const Guide = lazy(() => import('./pages/Guide'));
 
 const NAV = [
   ['/', '🏠', 'Home'],
   ['/path', '🗺️', 'Path'],
+  ['/guide', '📘', 'Guide'],
   ['/study', '🎯', 'Today'],
   ['/read', '📖', 'Reading'],
   ['/write', '✍️', 'Writing'],
   ['/type', '⌨️', 'Typing'],
+  ['/conjugate', '🔄', 'Conjugation'],
   ['/speak', '🎤', 'Speaking'],
   ['/dictionary', '🔎', 'Dictionary'],
   ['/settings', '⚙️', 'Settings'],
@@ -42,20 +47,25 @@ export default function App() {
         ))}
       </nav>
       <main className="main">
+        <Suspense fallback={<p className="page muted">読み込み中…</p>}>
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/path" element={<PathPage />} />
+          <Route path="/guide" element={<Guide />} />
+          <Route path="/guide/:id" element={<Guide />} />
           <Route path="/unit/:id" element={<UnitPage />} />
           <Route path="/study" element={<Study />} />
           <Route path="/review" element={<Navigate to="/study?mode=reviews" replace />} />
           <Route path="/write" element={<Writing />} />
           <Route path="/type" element={<Typing />} />
+          <Route path="/conjugate" element={<Conjugation />} />
           <Route path="/speak" element={<Speaking />} />
           <Route path="/read" element={<Reading />} />
           <Route path="/dictionary" element={<Dictionary />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
+        </Suspense>
       </main>
     </div>
   );

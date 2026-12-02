@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useContent } from '../lib/progress';
 import { useStore } from '../lib/store';
 import { GRAMMAR, grammarById } from '../data/grammar';
@@ -14,7 +15,9 @@ export default function Dictionary() {
   const { content } = useContent();
   const cards = useStore((s) => s.cards);
   const addCards = useStore((s) => s.addCards);
-  const [q, setQ] = useState('');
+  const [params] = useSearchParams();
+  const [q, setQ] = useState(params.get('q') ?? '');
+  useEffect(() => { const p = params.get('q'); if (p !== null) { setQ(p); setSel(null); } }, [params]);
   const [kind, setKind] = useState<Kind>('all');
   const [level, setLevel] = useState(0);
   const [onlyLearned, setOnlyLearned] = useState(false);
@@ -40,6 +43,9 @@ export default function Dictionary() {
     return out.sort((a, b) => Number(b.label === q) - Number(a.label === q)).slice(0, 300);
   }, [content, q, kind, level, onlyLearned, cards]);
 
+  // jump straight to an exact match when arriving from a link
+  const exact = hits.find((h) => h.label === q.trim() || h.label === params.get('q'));
+  const shown = sel ?? (params.get('q') && exact ? exact : null);
   if (!content) return <p>Loading…</p>;
 
   const idsFor = (h: Hit) => h.kind === 'kanji' ? [cardId('kanji', h.key, 'meaning')]
@@ -63,7 +69,7 @@ export default function Dictionary() {
           {hits.map((h) => {
             const rec = cards[idsFor(h)[0]];
             return (
-              <button key={`${h.kind}:${h.key}`} className={`dict-row ${sel?.key === h.key ? 'sel' : ''}`} onClick={() => setSel(h)}>
+              <button key={`${h.kind}:${h.key}`} className={`dict-row ${shown?.key === h.key ? 'sel' : ''}`} onClick={() => setSel(h)}>
                 <span className={`dict-label ${h.kind}`}>{h.label}</span>
                 <span className="dict-sub">{h.sub}</span>
                 <span className="tag">N{h.level}</span>
@@ -73,17 +79,18 @@ export default function Dictionary() {
           })}
         </div>
         <div className="dict-detail">
-          {sel ? (
+          {shown ? (
             <>
               <div className="row spread">
-                <span className="muted">{sel.kind} · {LEVEL_NAMES[sel.level]}</span>
-                {cards[idsFor(sel)[0]] ? <span className="tag ok">✓ in reviews</span> : <button className="primary" onClick={() => addCards(idsFor(sel))}>+ Add to reviews</button>}
+                <span className="muted">{shown.kind} · {LEVEL_NAMES[shown.level]}</span>
+                {cards[idsFor(shown)[0]] ? <span className="tag ok">✓ in reviews</span> : <button className="primary" onClick={() => addCards(idsFor(shown))}>+ Add to reviews</button>}
               </div>
-              {sel.kind === 'kanji' && <KanjiCard k={content.kanji.get(sel.key)!} content={content} />}
-              {sel.kind === 'vocab' && <VocabCard v={content.vocab.get(sel.key)!} />}
-              {sel.kind === 'grammar' && <GrammarCard g={grammarById.get(sel.key)!} />}
+              {shown.kind === 'kanji' && <KanjiCard k={content.kanji.get(shown.key)!} content={content} />}
+              {shown.kind === 'vocab' && <VocabCard v={content.vocab.get(shown.key)!} content={content} />}
+              {shown.kind === 'grammar' && <GrammarCard g={grammarById.get(shown.key)!} />}
             </>
-          ) : <p className="muted">Select an entry to see details, stroke order, examples, and AI explanations.</p>}
+          ) : <p className="muted">Select an entry to see why it's written and read that way, its parts, pitch accent, conjugations, example sentences and connections.</p>}
+          <p className="credit">Words from JMdict, the property of the Electronic Dictionary Research and Development Group, used under the Group's licence. Sentences from Tatoeba (CC BY 2.0 FR).</p>
         </div>
       </div>
     </div>

@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { Content, Kanji, Vocab } from '../lib/data';
 import { splitForms } from '../lib/data';
 import type { GrammarPoint } from '../data/grammar';
-import { clozeParts, plainExample } from '../data/grammar';
-import type { KanaChar } from '../data/kana';
+import { clozeParts, plainExample, grammarById } from '../data/grammar';
+import { Link } from 'react-router-dom';
+import { KANA_ORIGIN, KANA_HINT, type KanaChar } from '../data/kana';
+import { WordInsights, KanjiInsights } from './Insights';
 import { SpeakButton } from './Ruby';
 import { StrokeOrder } from './Strokes';
 import { useStore } from '../lib/store';
@@ -19,13 +21,19 @@ export function KanaCard({ k }: { k: KanaChar }) {
           <SpeakButton text={k.kana} />
         </div>
       </div>
+      {KANA_HINT[k.kana] && <p className="mnemonic">💡 {KANA_HINT[k.kana]}</p>}
+      {KANA_ORIGIN.get([...k.kana][0]) && (
+        <p className="small muted">Origin: {[...k.kana][0]} comes from the kanji <span className="jp big-inline">{KANA_ORIGIN.get([...k.kana][0])}</span>, which was used for its sound in the 8th-century man'yōgana writing. {/[\u30a0-\u30ff]/.test(k.kana) ? 'Katakana took a fragment of the kanji.' : 'Hiragana grew out of writing the whole kanji quickly in cursive.'}</p>
+      )}
+      {/[がぎぐげござじずぜぞだぢづでどばびぶべぼガギグゲゴザジズゼゾダヂヅデドバビブベボ]/.test(k.kana) && <p className="small muted">The two dots (dakuten ゛) voice the consonant: k→g, s→z, t→d, h→b.</p>}
+      {/[ぱぴぷぺぽパピプペポ]/.test(k.kana) && <p className="small muted">The circle (handakuten ゜) turns h into p. Historically Japanese "h" was once a p/f sound, which is why は-row gets the p.</p>}
+      {/[ゃゅょャュョ]/.test(k.kana) && <p className="small muted">A small ゃ/ゅ/ょ merges with the kana before it into one syllable (one mora): き + ゃ = きゃ "kya".</p>}
       <NoteBox itemKey={`kana:${k.kana}`} />
     </div>
   );
 }
 
 export function KanjiCard({ k, content }: { k: Kanji; content: Content }) {
-  const words = useMemo(() => [...content.vocab.values()].filter((v) => v.w.includes(k.c) && v.l >= k.l).slice(0, 6), [k, content]);
   return (
     <div className="item-card">
       <div className="item-main">
@@ -35,25 +43,17 @@ export function KanjiCard({ k, content }: { k: Kanji; content: Content }) {
           <table className="readings"><tbody>
             <tr><th>On'yomi</th><td>{k.on.join('、') || '-'}</td></tr>
             <tr><th>Kun'yomi</th><td>{k.kun.join('、') || '-'}</td></tr>
-            {k.p?.length > 0 && <tr><th>Parts</th><td className="parts">{k.p.join(' + ')}</td></tr>}
             <tr><th>Strokes</th><td>{k.s} · JLPT N{k.l}</td></tr>
           </tbody></table>
         </div>
       </div>
-      {words.length > 0 && (
-        <div className="examples">
-          <div className="muted small">Words with {k.c}</div>
-          {words.map((v) => (
-            <div key={v.id} className="ex-row"><SpeakButton text={splitForms(v.r)[0]} /> <strong>{v.w}</strong> <span className="muted">【{v.r}】</span> {v.m}</div>
-          ))}
-        </div>
-      )}
+      <KanjiInsights k={k} content={content} />
       <NoteBox itemKey={`kanji:${k.c}`} />
     </div>
   );
 }
 
-export function VocabCard({ v }: { v: Vocab }) {
+export function VocabCard({ v, content }: { v: Vocab; content: Content }) {
   const reading = splitForms(v.r)[0];
   return (
     <div className="item-card">
@@ -63,26 +63,39 @@ export function VocabCard({ v }: { v: Vocab }) {
         <div className="item-meaning">{v.m}</div>
         <div className="row"><SpeakButton text={reading} label="Listen" /> <span className="tag">N{v.l}</span></div>
       </div>
+      <WordInsights v={v} content={content} />
       <NoteBox itemKey={`vocab:${v.id}`} />
     </div>
   );
 }
 
 export function GrammarCard({ g }: { g: GrammarPoint }) {
-  const [before, target, after] = clozeParts(g.example);
   return (
     <div className="item-card">
       <div className="item-main column">
         <div className="big-word">{g.pattern}</div>
         <div className="item-meaning">{g.meaning}</div>
         <div className="formation"><span className="muted small">Formation</span> {g.formation}</div>
-        <div className="example">
-          <SpeakButton text={plainExample(g.example)} />{' '}
-          <span className="jp">{before}<mark>{target}</mark>{after}</span>
-          <div className="muted">{g.translation}</div>
-        </div>
         <span className="tag">N{g.level}</span>
       </div>
+      <p className="why-p">💡 {g.note}</p>
+      <div className="examples">
+        {g.examples.map((ex, i) => {
+          const [before, target, after] = clozeParts(ex.jp);
+          return (
+            <div key={i} className="ex-row">
+              <SpeakButton text={plainExample(ex.jp)} /> <span className="jp">{before}<mark>{target}</mark>{after}</span>
+              <div className="muted">{ex.en}</div>
+            </div>
+          );
+        })}
+      </div>
+      {g.see.length > 0 && (
+        <p className="small">🔗 <b>Related:</b> {g.see.map((id, i) => {
+          const o = grammarById.get(id)!;
+          return <span key={id}>{i > 0 && ' · '}<Link to={`/dictionary?q=${encodeURIComponent(o.pattern)}`}>{o.pattern}</Link> <span className="muted">(N{o.level}, {o.meaning})</span></span>;
+        })}</p>
+      )}
       <NoteBox itemKey={`grammar:${g.id}`} />
     </div>
   );

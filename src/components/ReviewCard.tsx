@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Content } from '../lib/data';
 import { splitForms } from '../lib/data';
-import { useStore } from '../lib/store';
+import { useStore, contextExample } from '../lib/store';
+import { conjugate } from '../lib/conjugate';
+import { Ruby, spokenForm, stripFurigana } from './Ruby';
+import { useLevel } from '../lib/progress';
 import { parseCardId, previewIntervals, Rating, isLeech, type Grade } from '../lib/srs';
 import { kanaById } from '../data/kana';
 import { grammarById, clozeParts, plainExample } from '../data/grammar';
@@ -24,7 +27,7 @@ interface View {
   noteKey: string;
 }
 
-export function viewFor(c: Content, id: string): View | null {
+export function viewFor(c: Content, id: string, opts: { level: number; reps: number } = { level: 5, reps: 0 }): View | null {
   const { kind, key, mode } = parseCardId(id);
   if (kind === 'kana') {
     const k = kanaById.get(key);
@@ -49,16 +52,41 @@ export function viewFor(c: Content, id: string): View | null {
     const full = <><div className="ans-main">{v.w}</div>{v.r !== v.w && <div>{v.r}</div>}<div>{v.m}</div></>;
     if (mode === 'reading') return { tag: 'Reading', prompt: v.w, promptSub: v.m, ask: 'Type the reading', typed: { accept: splitForms(v.r), input: 'kana' }, answer: <div className="ans-main">{v.r}</div>, audio: reading, noteKey: `vocab:${key}` };
     if (mode === 'listen') return { tag: 'Listening', prompt: '', audioFirst: true, ask: 'What does this word mean?', answer: full, audio: reading, noteKey: `vocab:${key}` };
+    if (mode === 'conj') {
+      const conj = conjugate(splitForms(v.w)[0], reading, v.c);
+      const lv = Math.min(5, opts.level);
+      const allowed = (conj?.forms ?? []).filter((f) => f.level >= lv && f.key !== 'plain' && f.key !== 'noun');
+      if (!conj || !allowed.length) return null;
+      let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      const f = allowed[(opts.reps * 7 + h) % allowed.length];
+      return {
+        tag: 'Conjugate', prompt: splitForms(v.w)[0], promptSub: `${v.m.split(/[,;]/)[0]} · ${conj.label}`, ask: `Type the ${f.label}`,
+        typed: { accept: [f.kana, f.text], input: 'kana' }, audio: f.kana, noteKey: `vocab:${key}`,
+        answer: <><div className="ans-main">{f.text}</div>{f.kana !== f.text && <div>{f.kana}</div>}<div className="small muted">{f.rule}</div></>,
+      };
+    }
+    if (mode === 'context') {
+      const e = contextExample(c.dict.get(key)?.x, v.w);
+      if (!e) return null;
+      const plain = stripFurigana(e[0]);
+      return {
+        tag: 'In context', prompt: plain.replace(e[5], '＿＿'), promptSub: e[1], ask: 'Which word fills the blank? Type its reading',
+        typed: { accept: [...splitForms(v.r), ...splitForms(v.w)], input: 'kana' }, audio: spokenForm(e[0]), noteKey: `vocab:${key}`,
+        answer: <><div className="ans-main jp"><Ruby text={e[0]} /></div><div>{v.w}【{v.r}】 {v.m}</div></>,
+      };
+    }
     if (mode === 'produce') return { tag: 'Say it in Japanese', prompt: v.m.split(/[,;]/).slice(0, 3).join(', '), ask: 'Type the Japanese (reading)', typed: { accept: [...splitForms(v.r), ...splitForms(v.w)], input: 'kana' }, answer: full, audio: reading, noteKey: `vocab:${key}` };
     return { tag: 'Vocab', prompt: v.w, ask: 'Meaning?', answer: <><div className="ans-main">{v.m}</div>{v.r !== v.w && <div>{v.r}</div>}</>, audio: reading, noteKey: `vocab:${key}` };
   }
   if (kind === 'grammar') {
     const g = grammarById.get(key);
     if (!g) return null;
-    const [b, t, a] = clozeParts(g.example);
+    // rotate through the examples so the pattern is recalled in different sentences
+    const ex = g.examples[opts.reps % g.examples.length];
+    const [b, t, a] = clozeParts(ex.jp);
     return {
-      tag: 'Grammar', prompt: `${b}＿＿${a}`, promptSub: g.translation, ask: 'What goes in the blank?', noteKey: `grammar:${key}`,
-      answer: <><div className="ans-main jp">{b}<mark>{t}</mark>{a}</div><div><strong>{g.pattern}</strong>: {g.meaning}</div></>, audio: plainExample(g.example),
+      tag: 'Grammar', prompt: `${b}＿＿${a}`, promptSub: ex.en, ask: 'What goes in the blank?', noteKey: `grammar:${key}`,
+      answer: <><div className="ans-main jp">{b}<mark>{t}</mark>{a}</div><div><strong>{g.pattern}</strong>: {g.meaning}</div><div className="small muted">{g.note}</div></>, audio: plainExample(ex.jp),
     };
   }
   return null;
@@ -72,11 +100,12 @@ function suggest(ok: boolean, ms: number): Grade {
   return Rating.Good;
 }
 
-export function ReviewCard({ content, id, onGraded }: { content: Content; id: string; onGraded: (grade: Grade) => void }) {
+export function ReviewCard({ content, id, onGraded, onSkip }: { content: Content; id: string; onGraded: (grade: Grade) => void; onSkip?: () => void }) {
   const rec = useStore((s) => s.cards[id]);
   const settings = useStore((s) => s.settings);
   const gradeCard = useStore((s) => s.gradeCard);
-  const view = useMemo(() => viewFor(content, id), [content, id]);
+  const level = useLevel();
+  const view = useMemo(() => viewFor(content, id, { level, reps: rec?.reps ?? 0 }), [content, id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [revealed, setRevealed] = useState(false);
   const [typed, setTyped] = useState('');
   const [verdict, setVerdict] = useState<boolean | null>(null);
@@ -93,6 +122,7 @@ export function ReviewCard({ content, id, onGraded }: { content: Content; id: st
     if (useTyping) inputRef.current?.focus();
   }, [view, useTyping]);
 
+  useEffect(() => { if (!view || !rec) onSkip?.(); }, [view, rec]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!view || !rec) return null;
 
   const reveal = () => {

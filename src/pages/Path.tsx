@@ -2,11 +2,13 @@ import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useContent, isPassed, isUnlocked, currentUnit } from '../lib/progress';
 import { useStore } from '../lib/store';
+import { lessonsForUnit } from '../data/lessons';
 
 export default function PathPage() {
   const { content } = useContent();
   const units = useStore((s) => s.units);
   const exams = useStore((s) => s.exams);
+  const lessonsRead = useStore((s) => s.lessons);
   const loc = useLocation();
   useEffect(() => {
     if (!content) return;
@@ -39,6 +41,7 @@ export default function PathPage() {
                     {u.kind === 'kana' ? u.title.split(':')[0] : u.kind === 'exam' ? (exams[u.id] ? `Best ${exams[u.id].score}%` : 'Milestone') : u.kanji.slice(0, 6).join('') || `${u.vocab.length} words`}
                   </div>
                   {passed ? <div className="check">✓</div> : p?.sections.length ? <div className="small">{p.sections.length} studied</div> : null}
+                  {lessonsForUnit(u.id).some((l) => !lessonsRead[l.id]) && <div className="lesson-badge" title="Has a lesson">📘</div>}
                 </>
               );
               return open ? <Link key={u.id} to={`/unit/${u.id}`} className={cls}>{body}</Link> : <div key={u.id} className={cls} title="Pass the previous checkpoint to unlock">🔒 {body}</div>;

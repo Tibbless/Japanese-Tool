@@ -70,8 +70,9 @@ function Round({ drill, level, onExit }: { drill: Drill; level: number; onExit: 
     }
     if (drill === 'sentences') {
       const g = sample(GRAMMAR.filter((x) => x.level === level), 1)[0];
-      const t = plainExample(g.example);
-      return { show: t, sub: g.translation, audio: t, accept: [t] };
+      const ex = sample(g.examples, 1)[0];
+      const t = plainExample(ex.jp);
+      return { show: t, sub: ex.en, audio: t, accept: [t] };
     }
     const v: Vocab = sample(vocab, 1)[0];
     const r = splitForms(v.r);

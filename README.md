@@ -2,7 +2,7 @@
 
 A self-contained Japanese-learning app that takes you from your first hiragana to JLPT N1. It covers **reading, writing, typing, and speaking**, and is built around learning-science techniques so your study time buys as much long-term retention as possible.
 
-It runs entirely on your machine: no accounts, no API keys, no network calls. All study data (including stroke order) is bundled, and after the first load it works offline and can be installed as an app.
+It runs entirely on your machine: no accounts, no API keys, no network calls. All study data (dictionary, example sentences, pitch accent, stroke order) is bundled, and after the first load it works offline and can be installed as an app.
 
 ## Quick start
 
@@ -47,13 +47,21 @@ The **Today** button is the main way to study. It builds one session that fits y
 
 | Area | What it does |
 |---|---|
-| **Path** | 257 units: kana foundations, then N5 → N1. Each unit teaches kanji, vocabulary, and grammar, with grammar spread through the vocabulary. Units end in a **checkpoint** (80% to pass); levels end in a **milestone exam** (75%). Exams double as placement tests. |
-| **Content** | 2,211 JLPT kanji (with their component parts), about 8,000 JLPT words, 171 grammar points, all kana. |
-| **Reading** | Graded passages (N5–N3) with furigana toggle, read-aloud, key vocabulary, and comprehension questions. |
-| **Writing** | Stroke-order animation, tracing, and writing from memory, with every stroke checked for shape, position, and direction. |
+| **Path** | 257 units: kana foundations, then N5 → N1. Each unit teaches kanji, vocabulary (most frequent words first) and grammar. Units end in a **checkpoint** (80% to pass); levels end in a **milestone exam** (75%). Exams double as placement tests. |
+| **Guide** | 39 lessons (~9,000 words) on how Japanese works and *why*: the writing system and where kana came from, sounds and pitch accent, particles, verb groups, the て-form's sound changes, rendaku and other compound sound changes, kanji construction and readings, giving/receiving, conditionals, passive/causative, keigo, casual speech, onomatopoeia, word origins (wago/kango/gairaigo), written style, news Japanese, idioms, classical remnants, homophone kanji, and the road from N1 to fluency. Each lesson opens the unit where it's first needed and ends with a short check. |
+| **Grammar** | 398 points (N5 69 · N4 76 · N3 85 · N2 83 · N1 85). Each has formation, a note on nuance and why it works the way it does, two examples, and links to related and contrasting points. |
+| **Vocabulary** | ~8,000 JLPT words with full JMdict senses and parts of speech, Tatoeba example sentences for ~7,100 of them, Tokyo pitch accent, and an automatic **"why it's written this way"** breakdown: which reading each kanji uses (on/kun), rendaku, small-っ gemination, whole-word readings (jukujikun), okurigana, loanword origins and wasei-eigo, transitive/intransitive partners, homophones, and related words through each kanji. |
+| **Kanji** | 2,211 JLPT kanji with components from KanjiVG: the meaning part, the **sound part** and its sound family (e.g. 青 → 晴 清 静 精 請, all せい), kanji that use it as a part, look-alikes to avoid, and its readings grouped with the words that use them. |
+| **Kana** | Every kana with stroke order, a mnemonic, and the kanji it descended from (あ ← 安, カ ← 加). |
+| **Conjugation** | An engine driven by JMdict's verb classes covers all forms (ます, て, ない, potential, passive, causative, causative-passive, conditionals…), with rules explained. Conjugation tables on every verb and adjective, a drill page, and conjugation cards in your reviews. |
+| **Reading** | 10 graded passages from N5 to N1 (diary, email, essays, a news-style article, an editorial, a literary essay) with furigana toggle, read-aloud, vocabulary and comprehension questions. |
+| **Writing** | Stroke-order animation, tracing and writing from memory, with every stroke checked for shape, position and direction. Handwriting cards are added to reviews automatically. |
 | **Typing** | Timed drills: kana speed, word readings, dictation, full sentences with your OS Japanese keyboard. |
-| **Speaking** | Shadowing with text-to-speech (normal and slow) and pronunciation scoring. |
-| **Dictionary** | Search kanji, words, and grammar by English, romaji, kana, or kanji. |
+| **Speaking** | Shadowing real Tatoeba sentences and grammar examples with text-to-speech (normal and slow) and pronunciation scoring. |
+| **Dictionary** | Search kanji, words and grammar by English, romaji, kana or kanji; every connection in a card links back here. |
+
+### Card types in reviews
+Each item starts with a recognition card, and harder cards unlock as the memory stabilizes: listening (~1 week), production from English (~3 weeks), conjugation for verbs and adjectives (~2 weeks), the word in a real sentence (~1 month), and handwriting for kanji and kana. Grammar cards rotate through different example sentences.
 
 Progress is stored in your browser (IndexedDB). Use **Settings → Export backup** to move it between devices.
 
@@ -65,8 +73,12 @@ Progress is stored in your browser (IndexedDB). Use **Settings → Export backup
 
 ```
 scripts/build-data.mjs  regenerates public/data from the open datasets (npm run data)
-public/data/            kanji, vocabulary, units, stroke-order data (generated, committed)
-src/data/               grammar points, kana tables, reading passages
+public/data/            kanji, vocabulary, dictionary detail, units, stroke data (generated, committed)
+src/data/grammar/       grammar points by level
+src/data/lessons/       Guide lessons by level
+src/data/               kana tables, reading passages
+src/lib/conjugate.ts    conjugation engine
+src/components/Insights.tsx    word & kanji explanations (breakdown, components, pitch, connections)
 src/lib/srs.ts          FSRS scheduling, card types
 src/lib/planner.ts      daily plan, time budget, review prioritization, forecasts
 src/components/Learn.tsx       learning loop for new items
@@ -75,6 +87,9 @@ src/pages/              one file per screen
 ```
 
 ## Data credits
-- Kanji: [KANJIDIC](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project) (EDRDG, CC BY-SA 4.0) via [kanji-data](https://github.com/davidluzgouveia/kanji-data) (MIT)
-- Vocabulary: Jonathan Waller's JLPT lists (CC BY) via [open-anki-jlpt-decks](https://github.com/jamsinclair/open-anki-jlpt-decks) (MIT)
-- Stroke order: [KanjiVG](https://kanjivg.tagaini.net) by Ulrich Apel (CC BY-SA 3.0)
+- Words: [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) and kanji readings: [KANJIDIC2](https://www.edrdg.org/wiki/index.php/KANJIDIC_Project), the property of the Electronic Dictionary Research and Development Group, used under the Group's [licence](https://www.edrdg.org/edrdg/licence.html) (CC BY-SA 4.0)
+- Example sentences: [Tatoeba](https://tatoeba.org) (CC BY 2.0 FR), credited per sentence in the app, linked to words by EDRDG's JMdict_e_examp
+- JLPT lists: Jonathan Waller (CC BY), via [open-anki-jlpt-decks](https://github.com/jamsinclair/open-anki-jlpt-decks) and [kanji-data](https://github.com/davidluzgouveia/kanji-data) (MIT)
+- Stroke order and kanji components: [KanjiVG](https://kanjivg.tagaini.net) by Ulrich Apel (CC BY-SA 3.0)
+- Pitch accent: [Kanjium](https://github.com/mifunetoshiro/kanjium) (CC BY-SA 4.0); look-alike kanji: Lars Yencken's kanji confusion datasets (CC BY 3.0)
+- The dictionary and sentence files are read from the [@johnmorrisdotca/jisho](https://www.npmjs.com/package/@johnmorrisdotca/jisho) data package (MIT code; data under the licences above), used only as data at build time

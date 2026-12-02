@@ -33,7 +33,9 @@ export function buildReviewQueue(cards: Record<string, CardRec>, now = Date.now(
   const reviewedToday = new Set(Object.values(cards).filter((c) => (c.last_review ?? 0) >= today && c.state === State.Review).map((c) => itemOf(c.id)));
   const byItem = new Map<string, CardRec>();
   let buried = 0;
-  const pri = (c: CardRec) => (c.state === State.Learning || c.state === State.Relearning ? 2 : 0) + retrievability(c, now);
+  // learning steps first, then newly unlocked follow-up cards (their siblings are already known,
+  // so they'd otherwise lose every same-day tie), then reviews by recall probability
+  const pri = (c: CardRec) => (c.state === State.Learning || c.state === State.Relearning ? 3 : c.state === State.New ? 2 : retrievability(c, now));
   for (const c of due) {
     const item = itemOf(c.id);
     const learning = c.state === State.Learning || c.state === State.Relearning;

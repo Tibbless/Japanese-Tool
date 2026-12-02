@@ -2,8 +2,22 @@
 import { GRAMMAR, type GrammarPoint } from '../data/grammar';
 import { KANA_GROUPS } from '../data/kana';
 
-export interface Kanji { c: string; l: number; m: string[]; on: string[]; kun: string[]; s: number; f: number; p: string[] }
-export interface Vocab { id: string; w: string; r: string; m: string; l: number }
+export interface Kanji {
+  c: string; l: number; m: string[]; on: string[]; kun: string[]; s: number; f: number; p: string[];
+  cp?: [el: string, meaning: string, flags: string][]; // components (flags: p = phonetic, r = radical)
+  ph?: string; // phonetic component (gives the on'yomi)
+  el?: string; // every component at any depth
+  la?: string; // look-alike kanji
+}
+export interface Vocab { id: string; w: string; r: string; m: string; l: number; f: number; c?: string }
+/** Dictionary detail for a word (JMdict senses, Tatoeba examples, pitch accent, reading breakdown). */
+export interface Detail {
+  s?: [pos: string, gloss: string, marks?: string, notes?: string, see?: string, ant?: string][];
+  o?: [lang: string, word: string, wasei: boolean];
+  x?: [jp: string, en: string, tatoebaId: string, jpAuthor: string, enAuthor: string, form: string][];
+  a?: string;
+  b?: [text: string, reading: string, type: 'o' | 'k' | 'n' | 'j', change?: '' | 'r' | 's' | 'h', base?: string][];
+}
 interface RawUnit { id: string; level: number; index: number; kanji: string[]; vocab: string[] }
 
 export interface Unit {
@@ -28,6 +42,11 @@ export interface Stage {
 export interface Content {
   kanji: Map<string, Kanji>;
   vocab: Map<string, Vocab>;
+  dict: Map<string, Detail>;
+  byReading: Map<string, Vocab[]>; // homophones
+  withKanji: Map<string, Vocab[]>; // words containing each kanji, most frequent first
+  containing: Map<string, Kanji[]>; // kanji that use a component
+  phonetic: Map<string, Kanji[]>; // kanji sharing a phonetic component
   stages: Stage[];
   units: Map<string, Unit>;
   order: Unit[]; // the whole path, in order
@@ -44,6 +63,9 @@ const TAGLINES: Record<number, string> = {
 };
 
 let cache: Promise<Content> | null = null;
+let loaded: Content | null = null;
+/** Content once loaded (for non-React code such as the store); null before the first load finishes. */
+export const loadedContent = () => loaded;
 
 export function loadContent(): Promise<Content> {
   if (!cache) cache = build().catch((e) => { cache = null; throw e; });
@@ -57,13 +79,29 @@ async function getJson<T>(name: string): Promise<T> {
 }
 
 async function build(): Promise<Content> {
-  const [kanjiList, vocabList, rawUnits] = await Promise.all([
+  const [kanjiList, vocabList, rawUnits, ...dicts] = await Promise.all([
     getJson<Kanji[]>('kanji.json'),
     getJson<Vocab[]>('vocab.json'),
     getJson<RawUnit[]>('units.json'),
+    ...[5, 4, 3, 2, 1].map((l) => getJson<Record<string, Detail>>(`dict-${l}.json`)),
   ]);
   const kanji = new Map(kanjiList.map((k) => [k.c, k]));
   const vocab = new Map(vocabList.map((v) => [v.id, v]));
+  const dict = new Map<string, Detail>();
+  for (const d of dicts as Record<string, Detail>[]) for (const [k, v] of Object.entries(d)) dict.set(k, v);
+  const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); };
+  const byReading = new Map<string, Vocab[]>();
+  const withKanji = new Map<string, Vocab[]>();
+  for (const v of [...vocabList].sort((a, b) => a.f - b.f)) {
+    for (const r of splitForms(v.r)) push(byReading, r, v);
+    for (const ch of new Set(v.w)) if (kanji.has(ch)) push(withKanji, ch, v);
+  }
+  const containing = new Map<string, Kanji[]>();
+  const phonetic = new Map<string, Kanji[]>();
+  for (const k of kanjiList) {
+    for (const el of new Set(k.el ?? '')) if (el !== k.c) push(containing, el, k);
+    if (k.ph) push(phonetic, k.ph, k);
+  }
 
   const stages: Stage[] = [];
   const kanaUnits: Unit[] = KANA_GROUPS.map((g, i) => ({
@@ -102,7 +140,8 @@ async function build(): Promise<Content> {
     stages.push({ level, name: LEVEL_NAMES[level], tagline: TAGLINES[level], units });
   }
   const order = stages.flatMap((s) => s.units);
-  return { kanji, vocab, stages, units: new Map(order.map((u) => [u.id, u])), order };
+  loaded = { kanji, vocab, dict, byReading, withKanji, containing, phonetic, stages, units: new Map(order.map((u) => [u.id, u])), order };
+  return loaded;
 }
 
 function examUnit(level: number): Unit {

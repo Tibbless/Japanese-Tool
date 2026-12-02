@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
 import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval';
+import { loadedContent } from './data';
 import { newCard, review as srsReview, parseCardId, cardId, State, Rating, type CardRec, type Grade } from './srs';
 
 export interface UnitProgress {
@@ -43,6 +44,7 @@ interface StoreState {
   cards: Record<string, CardRec>;
   days: Record<string, DayLog>;
   notes: Record<string, string>;
+  lessons: Record<string, number>; // lesson id → when it was completed
   readings: { id: string; level: number; title: string; at: number; score?: number }[];
 
   updateSettings: (s: Partial<Settings>) => void;
@@ -55,6 +57,7 @@ interface StoreState {
   gradeCard: (id: string, grade: Grade, ms?: number) => void;
   logActivity: (k: keyof DayLog, n?: number) => void;
   setNote: (key: string, text: string) => void;
+  markLesson: (id: string) => void;
   addReading: (r: { id: string; level: number; title: string; score?: number }) => void;
   importState: (json: string) => void;
   reset: () => void;
@@ -69,7 +72,7 @@ const defaults = {
     voiceURI: '', speechRate: 0.9, showFurigana: true, autoSpeak: true, reviewTyping: true,
   } as Settings,
   timing: { secPerReview: 9, secPerNew: 35, samplesReview: 0, samplesNew: 0 } as Timing,
-  units: {}, exams: {}, cards: {}, days: {}, notes: {}, readings: [],
+  units: {}, exams: {}, cards: {}, days: {}, notes: {}, lessons: {}, readings: [],
 };
 
 const idbStorage: StateStorage = {
@@ -98,10 +101,23 @@ function followUps(rec: CardRec, cards: Record<string, CardRec>, handwriting: bo
   if (kind === 'vocab' && mode === 'meaning') {
     want(cardId('vocab', key, 'listen'), 7);
     want(cardId('vocab', key, 'produce'), 21);
+    const c = loadedContent();
+    const v = c?.vocab.get(key);
+    // conjugation practice for verbs & い-adjectives, once the word itself is known
+    if (v?.c && /^(v1|v5|vk|vs-i|vs-s|vs-c|adj-i|adj-ix)/.test(v.c)) want(cardId('vocab', key, 'conj'), 14);
+    // the word in a real sentence, once it's well known
+    if (c && contextExample(c.dict.get(key)?.x, v?.w)) want(cardId('vocab', key, 'context'), 30);
   }
   if (handwriting && kind === 'kanji' && mode === 'meaning') want(cardId('kanji', key, 'write'), 10);
   if (handwriting && kind === 'kana' && mode === 'read' && [...key].length === 1) want(cardId('kana', key, 'write'), 7);
   return out;
+}
+
+/** An example sentence that contains the word in its dictionary form (usable as a fill-in-the-blank). */
+export function contextExample(x: [string, string, string, string, string, string][] | undefined, written?: string) {
+  if (!x || !written) return undefined;
+  const forms = written.split(/;\s*/);
+  return x.find((e) => e[5] && forms.includes(e[5]));
 }
 
 export const useStore = create<StoreState>()(
@@ -189,6 +205,7 @@ export const useStore = create<StoreState>()(
         },
         logActivity: (k, n = 1) => set(dayWith({ [k]: n })),
         setNote: (key, text) => set({ notes: { ...get().notes, [key]: text } }),
+        markLesson: (id) => { if (!get().lessons[id]) set({ lessons: { ...get().lessons, [id]: Date.now() }, ...dayWith({}, 20) }); },
         addReading: (r) => set({ readings: [{ ...r, at: Date.now() }, ...get().readings].slice(0, 200) }),
         importState: (json) => {
           const data = JSON.parse(json);
@@ -202,10 +219,15 @@ export const useStore = create<StoreState>()(
     {
       name: 'nihongo-path',
       storage: createJSONStorage(() => idbStorage),
-      version: 2,
-      migrate: (persisted) => persisted as StoreState,
+      version: 3,
+      migrate: (persisted, version) => {
+        const p = persisted as StoreState;
+        // v3: grammar ids changed from g5-1 to g5:pattern; drop cards that point at the old ids
+        if (version < 3 && p?.cards) p.cards = Object.fromEntries(Object.entries(p.cards).filter(([id]) => !/^grammar:g\d-\d+:/.test(id)));
+        return p;
+      },
       partialize: (s) => ({
-        settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, days: s.days, notes: s.notes, readings: s.readings,
+        settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, days: s.days, notes: s.notes, lessons: s.lessons, readings: s.readings,
       }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<StoreState>;
@@ -220,7 +242,7 @@ export function exportState() {
   return JSON.stringify({
     app: 'nihongo-path',
     exportedAt: new Date().toISOString(),
-    state: { settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, days: s.days, notes: s.notes, readings: s.readings },
+    state: { settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, days: s.days, notes: s.notes, lessons: s.lessons, readings: s.readings },
   });
 }
 

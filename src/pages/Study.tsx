@@ -7,6 +7,8 @@ import { Rating, isLeech, type Grade } from '../lib/srs';
 import { ReviewCard } from '../components/ReviewCard';
 import { Learn } from '../components/Learn';
 import type { Content } from '../lib/data';
+import { lessonsForUnit } from '../data/lessons';
+import { LessonView } from '../components/LessonView';
 
 type Phase = 'reviews' | 'learn' | 'summary';
 
@@ -33,6 +35,8 @@ function Session({ content }: { content: Content }) {
   });
   const [phase, setPhase] = useState<Phase>(() => (queue.length ? 'reviews' : newItems.length ? 'learn' : 'summary'));
   const [stats, setStats] = useState({ reviews: 0, pass: 0, learned: 0 });
+  const [skippedLessons, setSkippedLessons] = useState<string[]>([]);
+  const [openLesson, setOpenLesson] = useState<string | null>(null);
   const started = useRef(Date.now());
   const msBefore = useRef(store.days[todayKey()]?.ms ?? 0);
 
@@ -56,13 +60,27 @@ function Session({ content }: { content: Content }) {
     return (
       <div className="page review">
         <SessionBar label={mode === 'leeches' ? 'Leech practice' : 'Reviews'} left={`${queue.length} left`} spent={spentMin} budget={budgetMin} next={mode === 'today' && newItems.length ? `then ${newItems.length} new` : undefined} />
-        <ReviewCard key={`${queue[0]}-${stats.reviews}`} content={content} id={queue[0]} onGraded={graded} />
+        <ReviewCard key={`${queue[0]}-${stats.reviews}`} content={content} id={queue[0]} onGraded={graded} onSkip={() => setQueue((q) => { const n = q.slice(1); if (!n.length) afterReviews(); return n; })} />
         {mode === 'today' && <p className="center"><button className="link small" onClick={afterReviews}>Skip to {newItems.length ? 'new items' : 'summary'} →</button></p>}
       </div>
     );
   }
 
   if (phase === 'learn' && newItems.length) {
+    // Read a unit's lesson before learning its first items (once).
+    const units = [...new Set(newItems.map((it) => (it as Item & { unit?: { id: string } }).unit?.id).filter(Boolean))] as string[];
+    const all = units.flatMap((id) => lessonsForUnit(id));
+    // keep showing the open lesson until the learner presses Continue (finishing its check marks it read)
+    const lesson = all.find((l) => l.id === openLesson) ?? all.find((l) => !store.lessons[l.id] && !skippedLessons.includes(l.id));
+    if (lesson && openLesson !== lesson.id) setOpenLesson(lesson.id);
+    if (lesson) {
+      return (
+        <div className="page">
+          <SessionBar label="Lesson" left="before new items" spent={spentMin} budget={budgetMin} />
+          <LessonView key={lesson.id} lesson={lesson} onDone={() => { setSkippedLessons((x) => [...x, lesson.id]); setOpenLesson(null); }} />
+        </div>
+      );
+    }
     return (
       <div className="page">
         <SessionBar label="New items" left={`${newItems.length} items`} spent={spentMin} budget={budgetMin} />

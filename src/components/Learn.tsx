@@ -167,7 +167,7 @@ export function ItemView({ content, item }: { content: Content; item: Item }) {
   switch (item.kind) {
     case 'kana': return <KanaCard k={kanaById.get(item.key)!} />;
     case 'kanji': return <KanjiCard k={content.kanji.get(item.key)!} content={content} />;
-    case 'vocab': return <VocabCard v={content.vocab.get(item.key)!} />;
+    case 'vocab': return <VocabCard v={content.vocab.get(item.key)!} content={content} />;
     case 'grammar': return <GrammarCard g={grammarById.get(item.key)!} />;
   }
 }

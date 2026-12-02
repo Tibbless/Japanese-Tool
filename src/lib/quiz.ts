@@ -82,12 +82,13 @@ export function kanjiQuestions(k: Kanji, pool: Kanji[]): Question[] {
   return qs;
 }
 
-export function grammarQuestion(g: GrammarPoint, pool: GrammarPoint[] = GRAMMAR): Question {
-  const [before, target, after] = clozeParts(g.example);
+export function grammarQuestion(g: GrammarPoint, pool: GrammarPoint[] = GRAMMAR, exampleIndex?: number): Question {
+  const ex = g.examples[exampleIndex ?? Math.floor(Math.random() * g.examples.length)] ?? g.examples[0];
+  const [before, target, after] = clozeParts(ex.jp);
   const near = pool.filter((p) => p.id !== g.id && Math.abs(p.level - g.level) <= 1);
   const { options, answer } = choice(target, distinct(target, near.map((p) => clozeParts(p.example)[1])));
   return {
-    id: `g:${g.id}`, instruction: 'Fill in the blank', main: `${before}＿＿${after}`, sub: g.translation, kind: 'choice', options, answer,
+    id: `g:${g.id}`, instruction: 'Fill in the blank', main: `${before}＿＿${after}`, sub: ex.en, kind: 'choice', options, answer,
     reveal: `${g.pattern}: ${g.meaning}`, card: `grammar:${g.id}:cloze`, skill: 'grammar',
   };
 }

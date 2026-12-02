@@ -34,21 +34,31 @@ export function SpeakButton({ text, label, className = '' }: { text: string; lab
 
 export { stripFurigana };
 
-/** Very small markdown renderer: paragraphs, bullet lists, **bold**; Japanese may contain furigana markup. */
+/** Small markdown renderer: paragraphs, "### " headings, "- " bullet lists, **bold**; Japanese may use furigana markup. */
 export function Prose({ text }: { text: string }) {
-  const blocks = text.split(/\n{2,}/);
   const inline = (s: string) =>
-    s.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
-      part.startsWith('**') ? <strong key={i}><Ruby text={part.slice(2, -2)} /></strong> : <Ruby key={i} text={part} />,
+    s.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/g).map((part, i) =>
+      part.startsWith('**') ? <strong key={i}><Ruby text={part.slice(2, -2)} /></strong>
+        : part.length > 2 && part.startsWith('*') && part.endsWith('*') ? <em key={i}><Ruby text={part.slice(1, -1)} /></em>
+        : <Ruby key={i} text={part} />,
     );
-  return (
-    <div className="prose">
-      {blocks.map((b, i) => {
-        const lines = b.split('\n');
-        if (lines.every((l) => /^\s*[-*•]\s+/.test(l))) return <ul key={i}>{lines.map((l, j) => <li key={j}>{inline(l.replace(/^\s*[-*•]\s+/, ''))}</li>)}</ul>;
-        if (/^#{1,4}\s/.test(b)) return <h4 key={i}>{inline(b.replace(/^#+\s/, ''))}</h4>;
-        return <p key={i}>{lines.map((l, j) => <span key={j}>{inline(l)}{j < lines.length - 1 && <br />}</span>)}</p>;
-      })}
-    </div>
-  );
+  const out: React.ReactNode[] = [];
+  let list: string[] = [];
+  let para: string[] = [];
+  const flush = () => {
+    if (para.length) { out.push(<p key={out.length}>{para.map((l, j) => <span key={j}>{inline(l)}{j < para.length - 1 && ' '}</span>)}</p>); para = []; }
+    if (list.length) { out.push(<ul key={out.length}>{list.map((l, j) => <li key={j}>{inline(l)}</li>)}</ul>); list = []; }
+  };
+  for (const raw of text.split('\n')) {
+    const line = raw.trimEnd();
+    if (!line.trim()) { flush(); continue; }
+    const h = line.match(/^#{1,4}\s+(.*)$/);
+    if (h) { flush(); out.push(<h3 key={out.length}>{inline(h[1])}</h3>); continue; }
+    const b = line.match(/^\s*[-*•]\s+(.*)$/);
+    if (b) { if (para.length) { const p = para; para = []; out.push(<p key={out.length}>{p.map((l, j) => <span key={j}>{inline(l)} </span>)}</p>); } list.push(b[1]); continue; }
+    if (list.length) flush();
+    para.push(line);
+  }
+  flush();
+  return <div className="prose">{out}</div>;
 }

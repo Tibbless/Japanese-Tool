@@ -77,9 +77,16 @@ export default function SettingsPage() {
         </div>
         {msg && <p>{msg}</p>}
       </div>
-      <p className="muted small">
-        Data: kanji from KANJIDIC (EDRDG, CC BY-SA) via kanji-data; vocabulary from Jonathan Waller's JLPT lists (CC BY) via open-anki-jlpt-decks; stroke order from KanjiVG (Ulrich Apel, CC BY-SA 3.0).
-      </p>
+      <div className="card small muted credits">
+        <h3>Data sources and licences</h3>
+        <ul>
+          <li>Words from <b>JMdict</b> and kanji data from <b>KANJIDIC2</b>, the property of the Electronic Dictionary Research and Development Group, used under the Group's licence (CC BY-SA 4.0, edrdg.org/edrdg/licence.html).</li>
+          <li>Example sentences from the <b>Tatoeba</b> project (CC BY 2.0 FR), each credited with its number and authors; sentence links from EDRDG's JMdict_e_examp.</li>
+          <li>JLPT word and kanji lists by <b>Jonathan Waller</b> (CC BY), via open-anki-jlpt-decks and kanji-data.</li>
+          <li>Stroke order and kanji components from <b>KanjiVG</b> by Ulrich Apel (CC BY-SA 3.0).</li>
+          <li>Pitch accent data from <b>Kanjium</b> (CC BY-SA 4.0); look-alike kanji from <b>Lars Yencken</b>'s kanji confusion data (CC BY 3.0); dictionary files packaged by the jisho data package (MIT).</li>
+        </ul>
+      </div>
     </div>
   );
 }

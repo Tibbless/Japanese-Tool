@@ -11,7 +11,7 @@ export type CardKind = 'kana' | 'kanji' | 'vocab' | 'grammar';
  * listen/produce/write: harder "follow-up" cards unlocked once the easier card is stable
  * (progressive difficulty: recognition first, then listening, recall-from-English and handwriting).
  */
-export type CardMode = 'read' | 'meaning' | 'reading' | 'cloze' | 'listen' | 'produce' | 'write';
+export type CardMode = 'read' | 'meaning' | 'reading' | 'cloze' | 'listen' | 'produce' | 'write' | 'conj' | 'context';
 
 export interface CardRec {
   id: string; // `${kind}:${key}:${mode}`
