@@ -6,12 +6,12 @@ import { Ruby, spokenForm } from '../components/Ruby';
 import { speak, stopSpeaking } from '../lib/speech';
 import { BUILTIN_READINGS, type Passage } from '../data/readings';
 import { cardId } from '../lib/srs';
-import { InteractiveText, useLexicon, coverage, cardsFor } from '../components/Reader';
-import { tokenize } from '../lib/reader';
+import { InteractiveText, useReaderTokens, useParserState, coverage, cardsFor } from '../components/Reader';
 
 type Doc = Passage & { id: string; level: number };
 
 const OWN = 'own';
+const paragraphs = (d: { title: string; passage: string }) => [d.title, ...d.passage.split(/\n+/)].filter(Boolean);
 
 export default function Reading() {
   const [doc, setDoc] = useState<Doc | null>(null);
@@ -19,12 +19,17 @@ export default function Reading() {
   const history = useStore((s) => s.readings);
   const cards = useStore((s) => s.cards);
   const { content } = useContent();
-  const lex = useLexicon(content);
+  // every passage's paragraphs, parsed together in one call
+  const allParas = useMemo(() => BUILTIN_READINGS.flatMap((r) => paragraphs(r)), []);
+  const { tokens } = useReaderTokens(content ? allParas : []);
   const cover = useMemo(() => {
     const m = new Map<string, number>();
-    if (lex) for (const r of BUILTIN_READINGS) m.set(r.id, coverage(tokenize(lex, r.title + '\n' + r.passage), cards).pct);
+    if (tokens.length) {
+      let at = 0;
+      for (const r of BUILTIN_READINGS) { const n = paragraphs(r).length; m.set(r.id, coverage(tokens.slice(at, at + n).flat(), cards).pct); at += n; }
+    }
     return m;
-  }, [lex, cards]);
+  }, [tokens, cards]);
   if (doc) return <ReadingView doc={doc} onBack={() => { stopSpeaking(); setDoc(null); }} />;
   return (
     <div className="page">
@@ -66,10 +71,12 @@ function ReadingView({ doc, onBack }: { doc: Doc; onBack: () => void }) {
   const settings = useStore((s) => s.settings);
   const update = useStore((s) => s.updateSettings);
   const { content } = useContent();
-  const lex = useLexicon(content);
   const [saved, setSaved] = useState(false);
+  const paras = useMemo(() => (content ? paragraphs(doc) : []), [content, doc]);
+  const { tokens, parsed } = useReaderTokens(paras);
+  const parser = useParserState();
   const [highlight, setHighlight] = useState(true);
-  const cov = useMemo(() => (lex ? coverage(tokenize(lex, doc.title + '\n' + doc.passage), cards) : null), [lex, doc, cards]);
+  const cov = useMemo(() => (tokens.length ? coverage(tokens.flat(), cards) : null), [tokens, cards]);
   const vocabIndex = useMemo(() => {
     const m = new Map<string, string>();
     if (content) for (const v of content.vocab.values()) m.set(v.w, v.id);
@@ -100,7 +107,8 @@ function ReadingView({ doc, onBack }: { doc: Doc; onBack: () => void }) {
         {cov && (
           <div className="coverage">
             <div className="bar"><div style={{ width: `${cov.pct}%` }} /></div>
-            <span className="small">You know <strong>{cov.pct}%</strong> of the words here ({cov.known}/{cov.total}).</span>
+            <span className="small">You know <strong>{cov.pct}%</strong> of the words here ({cov.known}/{cov.total}).
+              <span className="muted">{parsed ? ' Analysed with the full parser and dictionary.' : parser === 'failed' ? ' The full parser could not load; using the word list only.' : ' Loading the full parser…'}</span></span>
             {cov.unknown.length > 0 && (
               <button className="link small" onClick={() => addCards(cov.unknown.flatMap((t) => cardsFor(t.vocab!.id, t.vocab!.w)))}>
                 + Add the {cov.unknown.length} new word{cov.unknown.length === 1 ? '' : 's'} to reviews (learn them first, then read)

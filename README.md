@@ -60,12 +60,12 @@ The **Today** button is the main way to study. It builds one session that fits y
 | **Kana** | Every kana with stroke order, a mnemonic, and the kanji it descended from (あ ← 安, カ ← 加). |
 | **Conjugation** | An engine driven by JMdict's verb classes covers all forms (ます, て, ない, potential, passive, causative, causative-passive, conditionals…), with rules explained. Conjugation tables on every verb and adjective, a drill page, and conjugation cards in your reviews. |
 | **Practice** | Endless extra practice generated from what you've studied (optionally stretching into upcoming units), in 21 formats: sentence meaning, listening, dictation, kanji readings in context, missing word, particles, sentence building, match pairs, true/false, same-sound kanji, look-alike kanji (未/末, 待/持, and words with one kanji swapped), opposites, transitive/intransitive pairs, conjugation with trap answers, typed conjugation, guessing readings from sound parts, kanji, vocabulary, grammar, numbers & counters (prices, dates, times, counters with all their sound changes), and number listening. Modes: **Daily mix** (3 hearts, combo multiplier), **Speed round** (60 s), **Weak spots** (your practice misses plus fragile review cards), focused sets for sentences, grammar, kanji, listening and numbers, and a custom mix. Practice doesn't touch the review schedule; misses feed Weak spots until you get them right. |
-| **Reading** | 10 graded passages from N5 to N1 (diary, email, essays, a news-style article, an editorial, a literary essay) with read-aloud, vocabulary and comprehension questions, or **paste your own text**. Every word is tappable: reading, meaning, the form it's in (食べられませんでした → potential + polite past negative of 食べる) and a one-tap "add to reviews". **Smart furigana** show readings only on words you don't know well yet, everywhere in the app. Each text shows the **% of its words you already know**, and the new words can be added to reviews before reading. |
+| **Reading** | 10 graded passages from N5 to N1 (diary, email, essays, a news-style article, an editorial, a literary essay) with read-aloud, vocabulary and comprehension questions, or **paste any Japanese text**. A real morphological analyser (MeCab's IPADIC dictionary, via Lindera in WebAssembly) splits the text, and the full **JMdict (~217,000 entries)** explains every word, not just the JLPT lists. Tap any word for its reading, meaning and the form it's in: 辞めさせられた → causative + passive + past of 辞める, 書けます → potential of 書く, 3冊 → さんさつ, 田中 → surname. **Smart furigana** show readings only on words you don't know well yet, everywhere in the app. Each text shows the **% of its words you already know**, and its new words can be added to reviews before you read. Any word outside the study lists can be added too; it is then reviewed **with the sentence you found it in** (sentence mining). |
 | **Mock JLPT** | Timed tests for N5–N1 laid out like the real exam: 漢字読み (kanji reading in context, with long-vowel/っ/voicing traps), 表記 (orthography, with look-alike and same-sound kanji), 文脈規定 (word in context), grammar, reading (passages and sentences), and listening. Scored on the official scale with the real pass marks (N1 100, N2 90, N3 95, N4 90, N5 80 out of 180) and section minimums, with a review of every mistake. |
 | **Writing** | Stroke-order animation, tracing and writing from memory, with every stroke checked for shape, position and direction. Handwriting cards are added to reviews automatically. |
 | **Typing** | Timed drills: kana speed, word readings, dictation, full sentences with your OS Japanese keyboard. |
 | **Speaking** | Shadowing real Tatoeba sentences and grammar examples with text-to-speech (normal and slow) and pronunciation scoring. |
-| **Dictionary** | Search kanji, words and grammar by English, romaji, kana or kanji; every connection in a card links back here. |
+| **Dictionary** | Search kanji, words and grammar by English, romaji, kana or kanji; every connection in a card links back here. Beyond the study lists, the full JMdict is searched too, and any entry can be added to reviews. |
 
 ### Spellings, readings and variants
 Where Japanese has an older and a modern form, the common one is taught and the other is mentioned:
@@ -78,6 +78,9 @@ Where Japanese has an older and a modern form, the common one is taught and the 
 Each item starts with a recognition card, and harder cards unlock as the memory stabilizes: listening (~1 week), production from English (~3 weeks), conjugation for verbs and adjectives (~2 weeks), the word in a real sentence (~1 month), and handwriting for kanji and kana. Grammar cards rotate through different example sentences.
 
 Progress is stored in your browser (IndexedDB). Use **Settings → Export backup** to move it between devices.
+
+### Download size
+The core app and study data are small. The reader's analyser (17.7 MB of WebAssembly) and the full dictionary (24.7 MB, 8.3 MB compressed) load only the first time you open Reading or search the full dictionary, then stay cached for offline use. If they can't load (e.g. on a very low-memory device), the reader falls back to its built-in word-list tokenizer.
 
 ### Browser notes
 - Text-to-speech uses your OS's Japanese voice (install one if none is listed in Settings).
@@ -100,7 +103,7 @@ Before this round of changes we looked at what the best-regarded Japanese and SR
 ## Project layout
 
 ```
-scripts/build-data.mjs  regenerates public/data from the open datasets (npm run data)
+scripts/build-data.mjs  regenerates public/data from the open datasets (npm run data runs both build scripts)
 public/data/            kanji, vocabulary, dictionary detail, units, stroke data (generated, committed)
 src/data/grammar/       grammar points by level
 src/data/lessons/       Guide lessons by level
@@ -112,7 +115,10 @@ src/lib/planner.ts      daily plan, time budget, review prioritization, forecast
 src/components/Learn.tsx       learning loop for new items
 src/components/ReviewCard.tsx  review card types (typed, listening, production, handwriting, grammar choice)
 src/lib/optimizer.ts    personal FSRS parameters from the review log (fsrs-browser, WebAssembly)
-src/lib/reader.ts       tokenizer for tap-to-look-up (dictionary lattice + inflections), smart furigana, coverage
+src/lib/morph.ts        turns analyser output into learner-sized words (form labels, number readings, compounds) + JMdict lookup
+src/workers/parser.worker.ts  Lindera/IPADIC analyser and the full JMdict, off the main thread
+src/lib/reader.ts       reader tokens, smart furigana, coverage; instant word-list tokenizer used while the parser loads
+scripts/build-jmdict.mjs   builds public/data/jmdict.json (all of JMdict, compact)
 src/lib/feedback.ts     explanations for wrong answers
 src/lib/mock.ts         mock JLPT builder and scaled scoring
 src/pages/              one file per screen
@@ -124,5 +130,6 @@ src/pages/              one file per screen
 - JLPT lists: Jonathan Waller (CC BY), via [open-anki-jlpt-decks](https://github.com/jamsinclair/open-anki-jlpt-decks) and [kanji-data](https://github.com/davidluzgouveia/kanji-data) (MIT)
 - Stroke order and kanji components: [KanjiVG](https://kanjivg.tagaini.net) by Ulrich Apel (CC BY-SA 3.0)
 - Pitch accent: [Kanjium](https://github.com/mifunetoshiro/kanjium) (CC BY-SA 4.0); look-alike kanji: Lars Yencken's kanji confusion datasets (CC BY 3.0)
+- Morphological analysis: [Lindera](https://github.com/lindera/lindera) (MIT) with the IPADIC dictionary (mecab-ipadic, © Nara Institute of Science and Technology and the Information-technology Promotion Agency, Japan; distributed under its own permissive licence, which requires this notice)
 - Personal FSRS parameters: [fsrs-browser](https://github.com/open-spaced-repetition/fsrs-browser) (BSD-3-Clause), the fsrs-rs optimizer compiled to WebAssembly; scheduling by [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (MIT)
 - The dictionary and sentence files are read from the [@johnmorrisdotca/jisho](https://www.npmjs.com/package/@johnmorrisdotca/jisho) data package (MIT code; data under the licences above), used only as data at build time

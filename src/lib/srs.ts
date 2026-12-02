@@ -5,7 +5,8 @@ import { fsrs, generatorParameters, createEmptyCard, Rating, State, type Card, t
 export { Rating, State };
 export type { Grade };
 
-export type CardKind = 'kana' | 'kanji' | 'vocab' | 'grammar';
+/** word: any dictionary word added while reading (outside the study lists), reviewed with its sentence. */
+export type CardKind = 'kana' | 'kanji' | 'vocab' | 'grammar' | 'word';
 /**
  * read/meaning/reading/cloze: introduced when an item is learned.
  * listen/produce/write: harder "follow-up" cards unlocked once the easier card is stable

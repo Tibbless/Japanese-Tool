@@ -148,15 +148,63 @@ for (const n of LEVELS) {
   }
 }
 
-function matchEntry(v) {
+function matchCandidates(v) {
   const forms = splitForms(v.w);
   const readings = splitForms(v.r).flatMap((r) => (r.endsWith('する') && !v.w.endsWith('する') ? [r, r.slice(0, -2)] : [r]));
-  let best = null;
+  const out = [];
   for (const rd of readings) {
     for (const row of byReading.get(rd) ?? []) {
       const ok = forms.some((f) => row.forms.includes(f) || (f === rd && (row.forms.length === 0 || !isKanjiChar(f[0]))));
-      if (ok && row.id && (!best || row.rank < best.rank)) best = row;
+      if (ok && row.id) out.push(row);
     }
+  }
+  return out;
+}
+// A kana-written word (なる, いつ, その) matches every entry with that reading (成る, 生る, 五つ, 園…), so the
+// candidates are compared by meaning with the list's English, and entries usually written in kana are preferred.
+const candidates = new Map(vocab.map((v) => [v, matchCandidates(v)]));
+const need = new Set([...candidates.values()].flatMap((rows) => rows.map((r) => r.id)));
+const glossOf = new Map(); // entry id → { text, uk, kanjiForms }
+for (const f of fs.readdirSync(wordsDir).filter((f) => /^e\d+\.data\.js$/.test(f))) {
+  for (const row of readRows(path.join(wordsDir, f))) {
+    const [k36, formsField, , ...senses] = row.split('\t');
+    const key = String(parseInt(k36, 36));
+    if (!need.has(key)) continue;
+    const text = senses.map((x) => x.split('¦').slice(2).filter((g) => !/^[\ue001-\ue007]/.test(g)).join(' ')).join(' ');
+    glossOf.set(key, { text, uk: senses.some((x) => x.split('¦')[1]?.split(',').includes('uk')), kanjiForms: !!formsField });
+  }
+}
+const STOP = new Set(['the', 'and', 'for', 'one', 'something', 'someone', 'with', 'from', 'into', 'expression', 'honorific', 'humble', 'to', 'of', 'in', 'on', 'be', 'is', 'it', 'or', 'an', 'as', 'at', 'by', 'e.g', 'eg', 'lit']);
+const stem = (w) => (w.length > 4 ? w.replace(/(ing|ed|es|s)$/, '') : w);
+// parenthesised words count too ("it takes (time, money)"), at half weight
+const meaningWords = (s) => {
+  const main = s.toLowerCase().replace(/\(.*?\)/g, ' ').split(/[^a-z]+/).filter((w) => w.length > 1 && !STOP.has(w)).map(stem);
+  const paren = (s.toLowerCase().match(/\(.*?\)/g) ?? []).join(' ').split(/[^a-z]+/).filter((w) => w.length > 2 && !STOP.has(w)).map(stem);
+  return [...new Set(main)].map((w) => [w, 1]).concat([...new Set(paren)].filter((w) => !main.includes(w)).map((w) => [w, 0.5]));
+};
+function overlap(m, gloss) {
+  const a = meaningWords(m);
+  if (!a.length) return 0;
+  const b = [...new Set(gloss.toLowerCase().split(/[^a-z]+/).filter(Boolean).map(stem))];
+  const bs = new Set(b);
+  let hit = 0, total = 0;
+  for (const [w, wt] of a) { total += wt; if (bs.has(w) || (w.length >= 5 && b.some((y) => y.startsWith(w.slice(0, 5))))) hit += wt; }
+  return hit / total;
+}
+function matchEntry(v) {
+  const rows = candidates.get(v);
+  if (!rows.length) return null;
+  const kanaWord = !splitForms(v.w).some((f) => [...f].some(isKanjiChar));
+  let best = null, bestScore = Infinity;
+  for (const row of rows) {
+    const g = glossOf.get(row.id);
+    let score = row.rank;
+    if (g) {
+      score -= overlap(v.m, g.text) * 200000;
+      if (kanaWord && (g.uk || !g.kanjiForms)) score -= 50000;
+    }
+    if (process.env.DEBUG_MATCH && v.w.includes(process.env.DEBUG_MATCH)) log('match', v.w, v.m.slice(0, 30), row.id, row.forms.join('|'), row.rank, g ? overlap(v.m, g.text).toFixed(2) : 'no gloss', g?.uk, Math.round(score));
+    if (score < bestScore) { bestScore = score; best = row; }
   }
   return best;
 }
@@ -168,6 +216,8 @@ for (const v of vocab) {
   if (m) { matched++; if (!entryOf.has(m.id)) entryOf.set(m.id, []); entryOf.get(m.id).push(v); v.e = m.id; }
 }
 log(`vocab matched to JMdict: ${matched}/${vocab.length}`);
+// for build-jmdict.mjs: which dictionary entries are JLPT words (entry id → easiest level)
+fs.writeFileSync(path.join(cache, 'jlpt-entries.json'), JSON.stringify(Object.fromEntries([...entryOf].map(([id, vs]) => [id, Math.max(...vs.map((v) => v.l))]))));
 
 // ---------------- Whole entries: parts of speech, senses, notes, cross-references ----------------
 const mark = (n) => String.fromCharCode(0xe000 + n);

@@ -8,13 +8,14 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "data": "node scripts/build-data.mjs",
+    "data": "node scripts/build-data.mjs && node scripts/build-jmdict.mjs",
     "typecheck": "tsc -b",
     "start": "vite build && vite preview --port 4173"
   },
   "dependencies": {
     "fsrs-browser": "^6.6.0",
     "idb-keyval": "^6.3.0",
+    "lindera-wasm-ipadic-web": "^2.3.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",

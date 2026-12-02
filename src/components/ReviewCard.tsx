@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { Content } from '../lib/data';
 import { splitForms, allReadings } from '../lib/data';
 import { hasKanji } from '../lib/japanese';
@@ -16,6 +17,7 @@ import { NoteBox, GrammarCard } from './ItemCards';
 import { WordInsights, KanjiInsights } from './Insights';
 import { explainMiss } from '../lib/feedback';
 import { grammarQuestion } from '../lib/quiz';
+import { Marked } from './QuizRunner';
 
 interface View {
   tag: string;
@@ -30,6 +32,7 @@ interface View {
   audio?: string;
   strokeChar?: string;
   noteKey: string;
+  context?: string; // sentence the word was met in (furigana markup, ⟦…⟧ marks the word)
 }
 
 export function viewFor(c: Content, id: string, opts: { level: number; reps: number } = { level: 5, reps: 0 }): View | null {
@@ -83,6 +86,18 @@ export function viewFor(c: Content, id: string, opts: { level: number; reps: num
     }
     if (mode === 'produce') return { tag: 'Say it in Japanese', prompt: v.m.split(/[,;]/).slice(0, 3).join(', '), ask: 'Type the Japanese (reading)', typed: { accept: [...allReadings(v), ...splitForms(v.w)], input: 'kana' }, answer: full, audio: reading, noteKey: `vocab:${key}` };
     return { tag: 'Vocab', prompt: v.w, ask: 'Meaning?', answer: <><div className="ans-main">{v.m}</div>{v.r !== v.w && <div>{v.r}</div>}</>, audio: reading, noteKey: `vocab:${key}` };
+  }
+  if (kind === 'word') {
+    // a word added from reading: reviewed with the sentence it came from
+    const w = useStore.getState().mined[key];
+    if (!w) return null;
+    const ctx = w.sentence?.replace(/⟦([^⟧]*)⟧/, (_, x: string) => `⟦${stripFurigana(x)}⟧`);
+    const full = <><div className="ans-main">{w.w}</div>{w.r !== w.w && <div>{w.r}</div>}<div>{w.m}</div>{w.sentence && <div className="jp small"><Ruby text={w.sentence.replace(/[⟦⟧]/g, '')} /></div>}</>;
+    if (mode === 'reading') {
+      if (!hasKanji(w.w)) return null;
+      return { tag: 'Reading (from your reading)', prompt: w.w, promptSub: w.m.split(';')[0], context: ctx?.replace(/⟦[^⟧]*⟧/, `⟦${w.w}⟧`), ask: 'Type the reading', typed: { accept: w.readings, input: 'kana' }, answer: full, audio: w.r, noteKey: `word:${key}` };
+    }
+    return { tag: 'Word (from your reading)', prompt: w.w, context: ctx, ask: 'Meaning?', answer: full, audio: w.r, noteKey: `word:${key}` };
   }
   if (kind === 'grammar') {
     const g = grammarById.get(key);
@@ -195,6 +210,7 @@ export function ReviewCard({ content, id, onGraded, onSkip }: { content: Content
         {view.audioFirst ? <button className="big-audio" onClick={() => speak(view.audio!)}>🔊</button>
           : <span className={view.prompt.length > 10 ? 'prompt-text long' : 'prompt-text'}>{view.prompt}</span>}
         {view.promptSub && <div className="muted">{view.promptSub}</div>}
+        {view.context && <div className="jp context-line"><Marked text={view.context} /></div>}
       </div>
       <p className="muted instruction">{view.ask}</p>
       {useTyping && (
@@ -254,6 +270,7 @@ function ItemDetails({ content, id, open, onToggle }: { content: Content; id: st
     if (kind === 'vocab') { const v = content.vocab.get(key); return v && <WordInsights v={v} content={content} />; }
     if (kind === 'kanji') { const k = content.kanji.get(key); return k && <KanjiInsights k={k} content={content} />; }
     if (kind === 'grammar') { const g = grammarById.get(key); return g && <GrammarCard g={g} />; }
+    if (kind === 'word') { const w = useStore.getState().mined[key]; return w && <div><p className="jp">{w.w}【{w.readings.join('、')}】</p><p>{w.m}</p>{w.forms.length > 1 && <p className="muted small jp">Also written {w.forms.slice(1).join('、')}</p>}<Link to={`/dictionary?q=${encodeURIComponent(w.w)}`}>Dictionary →</Link></div>; }
     return null;
   };
   if (kind === 'kana') return null;

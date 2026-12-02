@@ -12,7 +12,8 @@ export function Ruby({ text, force }: { text: string; force?: boolean }) {
   const show = useStore((s) => s.settings.showFurigana);
   const smart = useStore((s) => s.settings.smartFurigana);
   const cards = useStore((s) => s.cards);
-  const known = smart && show && !force ? knownReadings(cards, loadedContent()) : null;
+  const mined = useStore((s) => s.mined);
+  const known = smart && show && !force ? knownReadings(cards, loadedContent(), mined) : null;
   return (
     <>
       {parseFurigana(text).map((seg, i) =>

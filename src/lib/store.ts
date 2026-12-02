@@ -5,6 +5,7 @@ import { persist, createJSONStorage, type StateStorage } from 'zustand/middlewar
 import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval';
 import { loadedContent } from './data';
 import type { MockResult } from './mock';
+import type { JmEntry } from './morph';
 import { newCard, review as srsReview, balance, loadByDay, retrievability, parseCardId, cardId, State, Rating, setPersonalWeights, type CardRec, type Grade } from './srs';
 
 export interface UnitProgress {
@@ -56,6 +57,7 @@ interface StoreState {
   practice: { best: Record<string, number>; misses: Record<string, number>; answered: number };
   readings: { id: string; level: number; title: string; at: number; score?: number }[];
   mocks: MockResult[];
+  mined: Record<string, MinedWord>; // JMdict id → word added from reading
 
   updateSettings: (s: Partial<Settings>) => void;
   markSection: (unitId: string, section: string) => void;
@@ -73,6 +75,8 @@ interface StoreState {
   practiceBest: (mode: string, score: number) => boolean;
   addReading: (r: { id: string; level: number; title: string; score?: number }) => void;
   addMock: (r: MockResult) => void;
+  /** Adds any dictionary word to reviews, with the sentence it was met in (sentence mining). */
+  mineWord: (e: JmEntry, sentence?: string, surface?: string) => void;
   importState: (json: string) => void;
   /** Covers missed days with streak freezes (or vacation); returns the days covered. */
   applyFreezes: () => string[];
@@ -81,6 +85,8 @@ interface StoreState {
   endVacation: () => number;
   reset: () => void;
 }
+
+export interface MinedWord { id: string; w: string; r: string; m: string; pos: string; readings: string[]; forms: string[]; sentence?: string; surface?: string; jlpt?: number; at: number }
 
 export const todayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const emptyDay = (): DayLog => ({ reviews: 0, correct: 0, learned: 0, xp: 0, speak: 0, write: 0, type: 0, rv: 0, rvPass: 0, ms: 0 });
@@ -92,7 +98,7 @@ const defaults = {
     easyDays: [1, 1, 1, 1, 1, 1, 1], smartFurigana: true,
   } as Settings,
   timing: { secPerReview: 9, secPerNew: 35, samplesReview: 0, samplesNew: 0 } as Timing,
-  units: {}, exams: {}, cards: {}, revlog: {}, streakFreeze: { have: 0, frozen: [] as string[] }, days: {}, notes: {}, lessons: {}, readings: [], mocks: [] as MockResult[],
+  units: {}, exams: {}, cards: {}, revlog: {}, streakFreeze: { have: 0, frozen: [] as string[] }, days: {}, notes: {}, lessons: {}, readings: [], mocks: [] as MockResult[], mined: {} as Record<string, MinedWord>,
   practice: { best: {}, misses: {}, answered: 0 },
 };
 
@@ -268,6 +274,13 @@ export const useStore = create<StoreState>()(
           return true;
         },
         markLesson: (id) => { if (!get().lessons[id]) set({ lessons: { ...get().lessons, [id]: Date.now() }, ...dayWith({}, 20) }); },
+        mineWord: (e, sentence, surface) => {
+          const w = e.forms[0] ?? e.readings[0];
+          const m = e.senses.slice(0, 3).map((x) => x.gloss.split('; ').slice(0, 3).join(', ')).join('; ');
+          const word: MinedWord = { id: e.id, w, r: e.readings[0], m, pos: e.senses[0]?.pos ?? '', readings: e.readings, forms: e.forms, sentence, surface, jlpt: e.jlpt || undefined, at: Date.now() };
+          set({ mined: { ...get().mined, [e.id]: word } });
+          get().addCards(/[一-龯㐀-䶿々]/.test(w) ? [`word:${e.id}:meaning`, `word:${e.id}:reading`] : [`word:${e.id}:meaning`]);
+        },
         addMock: (r) => set({ mocks: [r, ...get().mocks].slice(0, 100), ...dayWith({}, r.passed ? 100 : 30) }),
         addReading: (r) => set({ readings: [{ ...r, at: Date.now() }, ...get().readings].slice(0, 200) }),
         importState: (json) => {
@@ -316,15 +329,31 @@ export const useStore = create<StoreState>()(
     {
       name: 'nihongo-path',
       storage: createJSONStorage(() => idbStorage),
-      version: 3,
+      version: 4,
       migrate: (persisted, version) => {
         const p = persisted as StoreState;
         // v3: grammar ids changed from g5-1 to g5:pattern; drop cards that point at the old ids
         if (version < 3 && p?.cards) p.cards = Object.fromEntries(Object.entries(p.cards).filter(([id]) => !/^grammar:g\d-\d+:/.test(id)));
+        // v4: kana words are now matched to the right dictionary entry, which merged a few duplicate list items
+        if (version < 4 && p?.cards) {
+          const MOVED: Record<string, string> = { 'かける|かける': '掛ける|かける', '付ける|つける': 'つける|つける', '為る|なる': 'なる|なる' };
+          const move = <T,>(rec: Record<string, T> | undefined, fix?: (id: string, v: T) => T) => {
+            if (!rec) return rec;
+            const out: Record<string, T> = {};
+            for (const [id, v] of Object.entries(rec)) {
+              const m = id.match(/^vocab:(.+):([a-z]+)$/);
+              const to = m && MOVED[m[1]] ? `vocab:${MOVED[m[1]]}:${m[2]}` : id;
+              if (!(to in out) || to === id) out[to] = fix ? fix(to, v) : v;
+            }
+            return out;
+          };
+          p.cards = move(p.cards, (id, c) => ({ ...(c as CardRec), id })) as Record<string, CardRec>;
+          p.revlog = move(p.revlog) ?? {};
+        }
         return p;
       },
       partialize: (s) => ({
-        settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, revlog: s.revlog, streakFreeze: s.streakFreeze, days: s.days, notes: s.notes, lessons: s.lessons, practice: s.practice, readings: s.readings, mocks: s.mocks,
+        settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, revlog: s.revlog, streakFreeze: s.streakFreeze, days: s.days, notes: s.notes, lessons: s.lessons, practice: s.practice, readings: s.readings, mocks: s.mocks, mined: s.mined,
       }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<StoreState>;
@@ -340,7 +369,7 @@ export function exportState() {
   return JSON.stringify({
     app: 'nihongo-path',
     exportedAt: new Date().toISOString(),
-    state: { settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, revlog: s.revlog, streakFreeze: s.streakFreeze, days: s.days, notes: s.notes, lessons: s.lessons, practice: s.practice, readings: s.readings, mocks: s.mocks },
+    state: { settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, revlog: s.revlog, streakFreeze: s.streakFreeze, days: s.days, notes: s.notes, lessons: s.lessons, practice: s.practice, readings: s.readings, mocks: s.mocks, mined: s.mined },
   });
 }
 

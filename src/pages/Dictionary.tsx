@@ -7,6 +7,11 @@ import { KanjiCard, VocabCard, GrammarCard } from '../components/ItemCards';
 import { LEVEL_NAMES } from '../lib/data';
 import { cardId, masteryOf } from '../lib/srs';
 import { hasKanji, toHiragana } from '../lib/japanese';
+import { splitForms } from '../lib/data';
+import { searchDictionary } from '../lib/parser';
+import { Senses } from '../components/Reader';
+import type { JmEntry } from '../lib/morph';
+import { speak } from '../lib/speech';
 
 type Kind = 'all' | 'kanji' | 'vocab' | 'grammar';
 type Hit = { kind: 'kanji' | 'vocab' | 'grammar'; key: string; label: string; sub: string; level: number };
@@ -22,6 +27,20 @@ export default function Dictionary() {
   const [level, setLevel] = useState(0);
   const [onlyLearned, setOnlyLearned] = useState(false);
   const [sel, setSel] = useState<Hit | null>(null);
+  const [jm, setJm] = useState<{ q: string; entries: JmEntry[]; loading: boolean }>({ q: '', entries: [], loading: false });
+  const [jmSel, setJmSel] = useState<JmEntry | null>(null);
+  const mined = useStore((s) => s.mined);
+  const mineWord = useStore((s) => s.mineWord);
+  // the full JMdict (~217,000 entries) in the parser worker, searched after a short pause in typing
+  useEffect(() => {
+    const query = q.trim();
+    if (!query || (kind !== 'all' && kind !== 'vocab')) { setJm({ q: '', entries: [], loading: false }); return; }
+    setJm((j) => ({ ...j, loading: true }));
+    const t = setTimeout(() => {
+      searchDictionary(query).then((entries) => setJm({ q: query, entries, loading: false })).catch(() => setJm({ q: query, entries: [], loading: false }));
+    }, 300);
+    return () => clearTimeout(t);
+  }, [q, kind]);
 
   const hits = useMemo<Hit[]>(() => {
     if (!content) return [];
@@ -45,8 +64,11 @@ export default function Dictionary() {
 
   // jump straight to an exact match when arriving from a link
   const exact = hits.find((h) => h.label === q.trim() || h.label === params.get('q'));
-  const shown = sel ?? (params.get('q') && exact ? exact : null);
+  const shown = jmSel ? null : sel ?? (params.get('q') && exact ? exact : null);
   if (!content) return <p>Loading…</p>;
+  // full-dictionary results that aren't already shown from the study list
+  const inList = new Set(hits.filter((h) => h.kind === 'vocab').flatMap((h) => { const v = content.vocab.get(h.key)!; return splitForms(v.w).flatMap((w) => splitForms(v.r).map((r) => `${w}|${r}`)); }));
+  const extra = jm.entries.filter((e) => !(e.forms.length ? e.forms : e.readings).some((f) => e.readings.some((r) => inList.has(`${f}|${r}`))));
 
   const idsFor = (h: Hit) => h.kind === 'kanji' ? [cardId('kanji', h.key, 'meaning')]
     : h.kind === 'grammar' ? [cardId('grammar', h.key, 'cloze')]
@@ -69,7 +91,7 @@ export default function Dictionary() {
           {hits.map((h) => {
             const rec = cards[idsFor(h)[0]];
             return (
-              <button key={`${h.kind}:${h.key}`} className={`dict-row ${shown?.key === h.key ? 'sel' : ''}`} onClick={() => setSel(h)}>
+              <button key={`${h.kind}:${h.key}`} className={`dict-row ${shown?.key === h.key ? 'sel' : ''}`} onClick={() => { setJmSel(null); setSel(h); }}>
                 <span className={`dict-label ${h.kind}`}>{h.label}</span>
                 <span className="dict-sub">{h.sub}</span>
                 <span className="tag">N{h.level}</span>
@@ -77,9 +99,28 @@ export default function Dictionary() {
               </button>
             );
           })}
+          {(extra.length > 0 || jm.loading) && <div className="dict-section muted small">Full dictionary (JMdict){jm.loading ? ': searching…' : ''}</div>}
+          {extra.map((e) => (
+            <button key={`jm:${e.id}`} className={`dict-row ${jmSel?.id === e.id ? 'sel' : ''}`} onClick={() => setJmSel(e)}>
+              <span className="dict-label vocab">{e.forms[0] ?? e.readings[0]}</span>
+              <span className="dict-sub">{e.forms.length ? `${e.readings[0]} · ` : ''}{e.senses[0]?.gloss}</span>
+              {e.jlpt ? <span className="tag">N{e.jlpt}</span> : null}
+              {cards[`word:${e.id}:meaning`] && <span className={`dot m-${masteryOf(cards[`word:${e.id}:meaning`])}`} />}
+            </button>
+          ))}
         </div>
         <div className="dict-detail">
-          {shown ? (
+          {jmSel ? (
+            <>
+              <div className="row spread">
+                <span className="muted">full dictionary entry</span>
+                {cards[`word:${jmSel.id}:meaning`] ? <span className="tag ok">✓ in reviews</span> : <button className="primary" onClick={() => mineWord(jmSel)}>+ Add to reviews</button>}
+              </div>
+              <h2 className="jp">{jmSel.forms[0] ?? jmSel.readings[0]} {jmSel.forms.length > 0 && <span className="muted">【{jmSel.readings[0]}】</span>} <button className="icon-btn" onClick={() => speak(jmSel.readings[0])}>🔊</button></h2>
+              <Senses e={jmSel} max={6} />
+              {mined[jmSel.id]?.sentence && <p className="small muted">Added from: <span className="jp">{mined[jmSel.id].sentence!.replace(/\{([^|{}]+)\|[^{}]+\}/g, '$1').replace(/[⟦⟧]/g, '')}</span></p>}
+            </>
+          ) : shown ? (
             <>
               <div className="row spread">
                 <span className="muted">{shown.kind} · {LEVEL_NAMES[shown.level]}</span>

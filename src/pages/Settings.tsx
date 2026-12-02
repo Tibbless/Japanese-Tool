@@ -132,6 +132,7 @@ export default function SettingsPage() {
           <li>JLPT word and kanji lists by <b>Jonathan Waller</b> (CC BY), via open-anki-jlpt-decks and kanji-data.</li>
           <li>Stroke order and kanji components from <b>KanjiVG</b> by Ulrich Apel (CC BY-SA 3.0).</li>
           <li>Pitch accent data from <b>Kanjium</b> (CC BY-SA 4.0); look-alike kanji from <b>Lars Yencken</b>'s kanji confusion data (CC BY 3.0); dictionary files packaged by the jisho data package (MIT).</li>
+          <li>Text analysis by <b>Lindera</b> (MIT) with the <b>IPADIC</b> dictionary (mecab-ipadic, © Nara Institute of Science and Technology and the Information-technology Promotion Agency, Japan; used under its licence).</li>
           <li>Scheduling by <b>ts-fsrs</b> (MIT); personal parameters fitted with <b>fsrs-browser</b>, the fsrs-rs optimizer (BSD-3-Clause), both from the Open Spaced Repetition project.</li>
         </ul>
       </div>

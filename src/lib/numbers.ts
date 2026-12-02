@@ -142,3 +142,47 @@ export function numberDistractors(item: NumberItem): string[] {
   for (const a of item.accept) out.delete(a);
   return [...out].slice(0, 3);
 }
+
+const KNUM: Record<string, number> = { 〇: 0, 零: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+const KUNIT: Record<string, number> = { 十: 10, 百: 100, 千: 1000 };
+/** Parses 23, ２３, 二十三, 二三 (digit by digit) and 3万; null if it isn't a number. */
+export function parseNumber(s: string): number | null {
+  const t = s.replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0)).replace(/,/g, '');
+  if (/^\d+$/.test(t)) return Number(t);
+  if (!/^[〇零一二三四五六七八九十百千万\d]+$/.test(t)) return null;
+  if (/^[〇一二三四五六七八九]+$/.test(t) && t.length > 1) return Number([...t].map((c) => KNUM[c]).join(''));
+  let total = 0, section = 0, digit = 0;
+  for (const ch of t) {
+    if (ch in KNUM) digit = KNUM[ch];
+    else if (/\d/.test(ch)) digit = digit * 10 + Number(ch);
+    else if (ch in KUNIT) { section += (digit || 1) * KUNIT[ch]; digit = 0; }
+    else if (ch === '万') { total += (section + digit || 1) * 10000; section = 0; digit = 0; }
+  }
+  return total + section + digit;
+}
+
+/**
+ * Reading of a number + counter as written in a text (三本 → さんぼん, 4日 → よっか, 12月 → じゅうにがつ, 7時 → しちじ).
+ * Returns null when the counter isn't one we know the sound changes of.
+ */
+export function numberPhraseReading(num: string, counter: string): string | null {
+  const n = parseNumber(num);
+  if (n === null) return null;
+  if (!counter) return numberReading(n);
+  if (counter === '日' && n >= 1 && n <= 31) return DATES[n];
+  if (counter === '月' && n >= 1 && n <= 12) return MONTHS[n];
+  if (counter === 'ヶ月' || counter === 'か月' || counter === 'カ月') return counterReadings(n, KAGETSU)[0];
+  // hours: 4 → よ, 9 → く, 7 → しち (also なな)
+  const hourStem = (k: number) => (k >= 1 && k <= 12 ? arr(HOURS[k])[0].slice(0, -1) : numberReading(k).replace(/よん$/, 'よ').replace(/きゅう$/, 'く'));
+  if (counter === '時' || counter === '時半') return hourStem(n) + 'じ' + (counter === '時半' ? 'はん' : '');
+  if (counter === '時間') return hourStem(n) + 'じかん';
+  if (counter === '年間') { const y = COUNTERS.find((x) => x.c === '年'); return y ? counterReadings(n, y)[0] + 'かん' : null; }
+  if (counter === '円') return numberReading(n).replace(/よん$/, 'よ') + 'えん';
+  const c = COUNTERS.find((x) => x.c === counter);
+  if (c) return counterReadings(n, c)[0];
+  // counters with no sound changes
+  const plain: Record<string, string> = { 万: 'まん', 億: 'おく', 度: 'ど', 番: 'ばん', 位: 'い', 号: 'ごう', 倍: 'ばい', 秒: 'びょう', 名: 'めい', 円: 'えん' };
+  if (plain[counter]) return numberReading(n) + plain[counter];
+  return null;
+}
+const KAGETSU = C('ヶ月', 'months', 99, 'いっかげつ にかげつ さんかげつ よんかげつ ごかげつ ろっかげつ ななかげつ はちかげつ/はっかげつ きゅうかげつ じゅっかげつ/じっかげつ');
