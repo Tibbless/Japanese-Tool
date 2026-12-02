@@ -1,14 +1,22 @@
 import { parseFurigana, stripFurigana } from '../lib/japanese';
 import { useStore } from '../lib/store';
 import { speak } from '../lib/speech';
+import { knownReadings } from '../lib/reader';
+import { loadedContent } from '../lib/data';
 
-/** Renders text with {漢字|かな} markup as ruby (furigana) text. */
+/**
+ * Renders text with {漢字|かな} markup as ruby (furigana) text.
+ * With smart furigana on, readings of words you already know well are left out (Satori Reader style).
+ */
 export function Ruby({ text, force }: { text: string; force?: boolean }) {
   const show = useStore((s) => s.settings.showFurigana);
+  const smart = useStore((s) => s.settings.smartFurigana);
+  const cards = useStore((s) => s.cards);
+  const known = smart && show && !force ? knownReadings(cards, loadedContent()) : null;
   return (
     <>
       {parseFurigana(text).map((seg, i) =>
-        seg.ruby && (show || force) ? (
+        seg.ruby && (show || force) && !known?.has(`${seg.base}|${seg.ruby}`) ? (
           <ruby key={i}>
             {seg.base}
             <rt>{seg.ruby}</rt>

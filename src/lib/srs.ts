@@ -28,11 +28,20 @@ export interface CardRec {
   added: number;
 }
 
-const schedulers = new Map<number, FSRS>();
+const schedulers = new Map<string, FSRS>();
+let personalWeights: number[] | null = null;
+/** Use parameters fitted to this learner's own review history (null = FSRS defaults). */
+export function setPersonalWeights(w: number[] | null | undefined) {
+  const next = w && w.length === 21 ? w : null;
+  if (JSON.stringify(next) !== JSON.stringify(personalWeights)) { personalWeights = next; schedulers.clear(); }
+}
 function scheduler(retention: number) {
   const r = Math.round(Math.min(0.97, Math.max(0.7, retention)) * 100) / 100;
-  if (!schedulers.has(r)) schedulers.set(r, fsrs(generatorParameters({ request_retention: r, maximum_interval: 3650, enable_fuzz: true })));
-  return schedulers.get(r)!;
+  const key = String(r);
+  if (!schedulers.has(key)) {
+    schedulers.set(key, fsrs(generatorParameters({ request_retention: r, maximum_interval: 3650, enable_fuzz: false, ...(personalWeights ? { w: personalWeights } : {}) })));
+  }
+  return schedulers.get(key)!;
 }
 
 export const cardId = (kind: CardKind, key: string, mode: CardMode) => `${kind}:${key}:${mode}`;
@@ -62,6 +71,47 @@ function fromRec(r: CardRec): Card {
     scheduled_days: r.scheduled_days, learning_steps: r.learning_steps, reps: r.reps, lapses: r.lapses,
     state: r.state, last_review: r.last_review ? new Date(r.last_review) : undefined,
   };
+}
+
+const DAY = 86400000;
+/** Anki's fuzz range for an interval (in days): reviews may land anywhere in it. */
+export function fuzzRange(days: number): [number, number] {
+  if (days < 2.5) return [days, days];
+  let delta = 1 + 0.15 * (Math.min(days, 7) - 2.5);
+  if (days > 7) delta += 0.1 * (Math.min(days, 20) - 7);
+  if (days > 20) delta += 0.05 * (days - 20);
+  return [Math.max(2, Math.round(days - delta)), Math.min(3650, Math.round(days + delta))];
+}
+
+/**
+ * Load balancing (as in Anki 23.10+): instead of a random day within the fuzz range, put the
+ * review on the least busy day, weighted by how light that day should be (easy days).
+ * `load` maps day offsets from today to the number of reviews already due that day.
+ */
+export function balance(rec: CardRec, load: Map<number, number>, weight: (offset: number) => number, now = Date.now()): CardRec {
+  if (rec.state !== State.Review || rec.scheduled_days < 3) return rec;
+  const [lo, hi] = fuzzRange(rec.scheduled_days);
+  let best = rec.scheduled_days, bestScore = Infinity;
+  for (let d = lo; d <= hi; d++) {
+    const w = Math.max(0.05, weight(d));
+    const score = (((load.get(d) ?? 0) + 1) / w) * (1 + 0.03 * Math.abs(d - rec.scheduled_days)) + Math.random() * 0.01;
+    if (score < bestScore) { bestScore = score; best = d; }
+  }
+  load.set(best, (load.get(best) ?? 0) + 1);
+  return { ...rec, scheduled_days: best, due: now + best * DAY };
+}
+
+/** Reviews due per day offset from today (review-state cards only). */
+export function loadByDay(cards: Record<string, CardRec>, now = Date.now()) {
+  const d = new Date(now); d.setHours(0, 0, 0, 0);
+  const today = d.getTime();
+  const m = new Map<number, number>();
+  for (const c of Object.values(cards)) {
+    if (c.state !== State.Review) continue;
+    const k = Math.floor((c.due - today) / DAY);
+    if (k > 0) m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  return m;
 }
 
 export function review(rec: CardRec, grade: Grade, retention: number, now = Date.now()): CardRec {

@@ -326,6 +326,35 @@ const kanjiQ: Gen = (c) => {
   const q = Math.random() < 0.6 ? pick(kanjiQuestions(k, level)) : kanjiFromMeaning(k, level);
   return { ...q, kind: 'choice', label: 'Kanji', item: `kanji:${k.c}` } as PQ;
 };
+/** Look-alike kanji (未/末, 待/持, 問/間): which one is it? Shows all of them with meanings afterwards. */
+const lookalike: Gen = (c) => {
+  const K = c.content.kanji;
+  const withLa = kanjiPool(c).filter((k) => [...(k.la ?? '')].filter((x) => K.has(x)).length >= 2);
+  if (Math.random() < 0.5 && withLa.length) {
+    const k = pick(withLa);
+    const alts = [...k.la!].map((x) => K.get(x)!).filter((o) => o && !meaningsOverlap(o.m, k.m)).slice(0, 3);
+    if (alts.length < 2) return null;
+    const { options, answer } = choice(k.c, alts.map((o) => o.c));
+    const reveal = [k, ...alts].map((o) => `${o.c} ${o.m.slice(0, 2).join(', ')}`).join(' · ');
+    const rd = k.on[0] ?? k.kun[0]?.replace(/\..*$/, '').replace(/-/g, '') ?? '';
+    return { id: `pla:${k.c}`, label: 'Look-alike kanji', instruction: 'Which kanji is this?', main: `${k.m.slice(0, 2).join(', ')}${rd ? ` (${rd})` : ''}`, kind: 'choice', options, answer, reveal, skill: 'kanji', item: `kanji:${k.c}` };
+  }
+  // a word with one kanji swapped for a look-alike
+  for (let tries = 0; tries < 15; tries++) {
+    const v = pick(vocabPool(c));
+    if (!v) return null;
+    const w = splitForms(v.w)[0];
+    const r = splitForms(v.r)[0];
+    const real = new Set((c.content.byReading.get(r) ?? []).flatMap((o) => splitForms(o.w)));
+    const wrong = new Set<string>();
+    for (const ch of [...w].filter(hasKanji)) for (const x of [...(K.get(ch)?.la ?? '')].slice(0, 3)) { const alt = w.replace(ch, x); if (!real.has(alt)) wrong.add(alt); }
+    if (wrong.size < 2) continue;
+    const { options, answer } = choice(w, sample([...wrong], 3));
+    const swapped = [...w].filter(hasKanji).map((ch) => `${ch} ${K.get(ch)?.m[0] ?? ''}`).join(' · ');
+    return { id: `plw:${v.id}`, label: 'Look-alike kanji', instruction: 'Which spelling is correct?', main: `${r}: ${m1(v)}`, kind: 'choice', options, answer, reveal: `${w}【${r}】 (${swapped})`, skill: 'kanji', item: `vocab:${v.id}` };
+  }
+  return null;
+};
 const vocabQ: Gen = (c) => {
   const v = pick(vocabPool(c));
   if (!v) return null;
@@ -372,6 +401,7 @@ export const GENERATORS: Record<string, { gen: Gen; weight: number; name: string
   conjtype: { gen: conjType, weight: 0.8, name: 'Conjugate' },
   sound: { gen: soundGuess, weight: 0.5, name: 'Guess from the sound part' },
   kanji: { gen: kanjiQ, weight: 1, name: 'Kanji' },
+  lookalike: { gen: lookalike, weight: 0.8, name: 'Look-alike kanji' },
   vocab: { gen: vocabQ, weight: 1.5, name: 'Vocabulary' },
   grammar: { gen: grammarQ, weight: 2, name: 'Grammar' },
   number: { gen: numberQ, weight: 1.2, name: 'Numbers & counters' },

@@ -12,7 +12,10 @@ import { grammarById, clozeParts, plainExample } from '../data/grammar';
 import { normKana, readingMatches, imeConvert } from '../lib/japanese';
 import { speak } from '../lib/speech';
 import { StrokeOrder, DrawPad } from './Strokes';
-import { NoteBox } from './ItemCards';
+import { NoteBox, GrammarCard } from './ItemCards';
+import { WordInsights, KanjiInsights } from './Insights';
+import { explainMiss } from '../lib/feedback';
+import { grammarQuestion } from '../lib/quiz';
 
 interface View {
   tag: string;
@@ -21,6 +24,7 @@ interface View {
   ask: string;
   audioFirst?: boolean; // listening card: play audio as the prompt
   typed?: { accept: string[]; input: 'romaji' | 'kana' };
+  choice?: { options: string[]; answer: number }; // answered by picking (grammar with kanji in the answer)
   draw?: string; // character to write from memory
   answer: React.ReactNode;
   audio?: string;
@@ -84,10 +88,16 @@ export function viewFor(c: Content, id: string, opts: { level: number; reps: num
     const g = grammarById.get(key);
     if (!g) return null;
     // rotate through the examples so the pattern is recalled in different sentences
-    const ex = g.examples[opts.reps % g.examples.length];
+    const exIndex = opts.reps % g.examples.length;
+    const ex = g.examples[exIndex];
     const [b, t, a] = clozeParts(ex.jp);
+    // Bunpro-style: produce the answer instead of self-grading. Kana answers are typed;
+    // answers with kanji are picked from options (typing them would need an IME).
+    const kanaOnly = /^[ぁ-ゖァ-ヺー]+$/.test(t);
+    const q = kanaOnly ? null : grammarQuestion(g, undefined, exIndex);
     return {
-      tag: 'Grammar', prompt: `${b}＿＿${a}`, promptSub: ex.en, ask: 'What goes in the blank?', noteKey: `grammar:${key}`,
+      tag: 'Grammar', prompt: `${b}＿＿${a}`, promptSub: ex.en, ask: kanaOnly ? 'Type what goes in the blank' : 'What goes in the blank?', noteKey: `grammar:${key}`,
+      ...(kanaOnly ? { typed: { accept: [t], input: 'kana' as const } } : q?.options && q.options.length > 1 ? { choice: { options: q.options, answer: q.answer! } } : {}),
       answer: <><div className="ans-main jp">{b}<mark>{t}</mark>{a}</div><div><strong>{g.pattern}</strong>: {g.meaning}</div><div className="small muted">{g.note}</div></>, audio: plainExample(ex.jp),
     };
   }
@@ -112,6 +122,9 @@ export function ReviewCard({ content, id, onGraded, onSkip }: { content: Content
   const [typed, setTyped] = useState('');
   const [verdict, setVerdict] = useState<boolean | null>(null);
   const [suggested, setSuggested] = useState<Grade | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [miss, setMiss] = useState<string[]>([]);
+  const [details, setDetails] = useState(false);
   const shown = useRef(Date.now());
   const answeredAt = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -141,6 +154,17 @@ export function ReviewCard({ content, id, onGraded, onSkip }: { content: Content
     answeredAt.current = Date.now();
     setVerdict(ok);
     setSuggested(suggest(ok, answeredAt.current - shown.current));
+    if (!ok) { setMiss(explainMiss(content, id, typed)); setDetails(true); }
+    reveal();
+  };
+  const pick = (i: number) => {
+    if (!view.choice || picked !== null) return;
+    const ok = i === view.choice.answer;
+    answeredAt.current = Date.now();
+    setPicked(i);
+    setVerdict(ok);
+    setSuggested(suggest(ok, answeredAt.current - shown.current));
+    if (!ok) setDetails(true);
     reveal();
   };
   const onDrawn = (mistakes: number) => {
@@ -160,6 +184,8 @@ export function ReviewCard({ content, id, onGraded, onSkip }: { content: Content
   return (
     <div className="card review-card" onKeyDown={(e) => {
       if ((e.target as HTMLElement).tagName === 'INPUT' && !revealed) return;
+      if (!revealed && view.choice && /^[1-9]$/.test(e.key)) { pick(Number(e.key) - 1); return; }
+      if (!revealed && view.choice) return;
       if (!revealed && !view.draw && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); reveal(); return; }
       if (revealed && /^[1-4]$/.test(e.key)) grade(Number(e.key) as Grade);
       if (revealed && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); grade(suggested ?? Rating.Good); }
@@ -185,11 +211,22 @@ export function ReviewCard({ content, id, onGraded, onSkip }: { content: Content
           <div className="row center"><button onClick={() => { setVerdict(false); setSuggested(Rating.Again); reveal(); }}>I don't remember</button></div>
         </>
       )}
-      {!revealed && !useTyping && !view.draw && <button className="primary wide" onClick={reveal}>Show answer (space)</button>}
+      {view.choice && (
+        <div className="options">
+          {view.choice.options.map((o, i) => (
+            <button key={i} disabled={picked !== null} onClick={() => pick(i)}
+              className={`option jp ${picked !== null && i === view.choice!.answer ? 'right' : ''} ${picked === i && i !== view.choice!.answer ? 'wrong' : ''}`}>
+              <span className="key">{i + 1}</span> {o}
+            </button>
+          ))}
+        </div>
+      )}
+      {!revealed && !useTyping && !view.draw && !view.choice && <button className="primary wide" onClick={reveal}>Show answer (space)</button>}
       {revealed && (
         <div className="answer-box">
-          {verdict !== null && <div className={verdict ? 'ok' : 'bad'}><strong>{verdict ? '正解!' : 'Incorrect'}</strong></div>}
+          {verdict !== null && <div className={verdict ? 'ok' : 'bad'}><strong>{verdict ? '正解!' : 'Incorrect'}</strong>{!verdict && typed && <span className="muted"> (you typed {typed})</span>}</div>}
           {view.answer}
+          {miss.length > 0 && <ul className="why-wrong">{miss.map((m, i) => <li key={i}>{m}</li>)}</ul>}
           {view.audio && <button className="icon-btn" onClick={() => speak(view.audio!)}>🔊</button>}
           {(view.strokeChar || (view.draw && verdict === false)) && <StrokeOrder ch={view.strokeChar ?? view.draw!} size={110} />}
           {intervals && (
@@ -202,9 +239,28 @@ export function ReviewCard({ content, id, onGraded, onSkip }: { content: Content
             </div>
           )}
           <p className="muted small">{suggested ? 'Enter accepts the highlighted grade (based on correctness and speed).' : 'Be honest: Again if you could not recall it.'}</p>
+          <ItemDetails content={content} id={id} open={details} onToggle={() => setDetails(!details)} />
           {(isLeech(rec) || rec.lapses >= 3) && <div className="leech-box"><strong>This one keeps slipping.</strong> Write a vivid mnemonic; tying it to an image or story is the most effective fix.<NoteBox itemKey={view.noteKey} /></div>}
         </div>
       )}
+    </div>
+  );
+}
+
+/** The item's full card (breakdown, examples, related words), collapsed unless the answer was wrong. */
+function ItemDetails({ content, id, open, onToggle }: { content: Content; id: string; open: boolean; onToggle: () => void }) {
+  const { kind, key } = parseCardId(id);
+  const body = () => {
+    if (kind === 'vocab') { const v = content.vocab.get(key); return v && <WordInsights v={v} content={content} />; }
+    if (kind === 'kanji') { const k = content.kanji.get(key); return k && <KanjiInsights k={k} content={content} />; }
+    if (kind === 'grammar') { const g = grammarById.get(key); return g && <GrammarCard g={g} />; }
+    return null;
+  };
+  if (kind === 'kana') return null;
+  return (
+    <div className="item-details">
+      <button className="link small" onClick={onToggle}>{open ? '▾ Hide details' : '▸ Show details'}</button>
+      {open && <div className="details-body">{body()}</div>}
     </div>
   );
 }

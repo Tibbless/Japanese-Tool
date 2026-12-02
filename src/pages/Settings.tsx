@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useStore, exportState } from '../lib/store';
 import { japaneseVoices, speak, ttsAvailable } from '../lib/speech';
 import { sustainableNewPerDay } from '../lib/planner';
+import { MIN_REVIEWS, trainingItems, optimize } from '../lib/optimizer';
 
 export default function SettingsPage() {
   const s = useStore((st) => st.settings);
@@ -12,6 +13,20 @@ export default function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState('');
   const voices = japaneseVoices();
+  const revlog = useStore((st) => st.revlog);
+  const [vacMsg, setVacMsg] = useState('');
+  const startVacation = useStore((st) => st.startVacation);
+  const endVacation = useStore((st) => st.endVacation);
+  const [opt, setOpt] = useState<{ busy: boolean; msg: string }>({ busy: false, msg: '' });
+  const usable = trainingItems(revlog).reviews;
+  const runOptimizer = async () => {
+    setOpt({ busy: true, msg: 'Fitting your memory model…' });
+    try {
+      const { weights, reviews } = await optimize(revlog);
+      update({ fsrsWeights: weights, fsrsInfo: { at: Date.now(), reviews } });
+      setOpt({ busy: false, msg: `Done: personalised from ${reviews} reviews. New intervals apply from your next review.` });
+    } catch (e) { setOpt({ busy: false, msg: (e as Error).message }); }
+  };
 
   const doExport = () => {
     const blob = new Blob([exportState()], { type: 'application/json' });
@@ -31,6 +46,7 @@ export default function SettingsPage() {
       <div className="card settings">
         <label>Your name <input value={s.name} onChange={(e) => update({ name: e.target.value })} placeholder="Used for greetings" /></label>
         <label className="toggle"><input type="checkbox" checked={s.showFurigana} onChange={(e) => update({ showFurigana: e.target.checked })} /> Show furigana (readings above kanji)</label>
+        <label className="toggle"><input type="checkbox" checked={s.smartFurigana} disabled={!s.showFurigana} onChange={(e) => update({ smartFurigana: e.target.checked })} /> Smart furigana: hide readings of words you already know well</label>
         <label className="toggle"><input type="checkbox" checked={s.reviewTyping} onChange={(e) => update({ reviewTyping: e.target.checked })} /> Type answers in reviews (kana & readings)</label>
         <label className="toggle"><input type="checkbox" checked={s.autoSpeak} onChange={(e) => update({ autoSpeak: e.target.checked })} /> Play audio automatically</label>
       </div>
@@ -51,6 +67,37 @@ export default function SettingsPage() {
           The chance you still remember a card when it comes up for review. 90% is the sweet spot for most learners. Going higher makes reviews much more frequent
           (95% needs roughly twice the reviews of 90%), while going lower saves time but means you forget more along the way.
         </p>
+        <h3>Memory model</h3>
+        <p className="muted small">
+          Review timing uses FSRS. It starts with parameters fitted to millions of reviews from other learners. Once you have enough history,
+          the optimizer fits them to <em>your</em> memory (as Anki's "Optimize" button does), which usually predicts forgetting more accurately.
+          It runs on this device. Re-run it every month or so.
+        </p>
+        <p className="small">
+          {s.fsrsWeights ? <>Using <strong>personal parameters</strong> (fitted {new Date(s.fsrsInfo?.at ?? 0).toLocaleDateString()} from {s.fsrsInfo?.reviews} reviews).</> : <>Using <strong>default parameters</strong>.</>}
+          {' '}Usable review history: {usable}/{MIN_REVIEWS}.
+        </p>
+        <div className="row">
+          <button disabled={opt.busy || usable < MIN_REVIEWS} onClick={runOptimizer}>🧠 Personalise memory model</button>
+          {s.fsrsWeights && <button onClick={() => { update({ fsrsWeights: undefined, fsrsInfo: undefined }); setOpt({ busy: false, msg: 'Back to default parameters.' }); }}>Use defaults</button>}
+        </div>
+        {opt.msg && <p className="small">{opt.msg}</p>}
+        <h3>Easy days</h3>
+        <p className="muted small">Make some weekdays lighter. Reviews are steered away from them (load balancing), and the time budget and new items shrink on those days.</p>
+        <div className="easy-days">
+          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, i) => (
+            <label key={d}>{d}
+              <select value={s.easyDays?.[i] ?? 1} onChange={(e) => { const w = [...(s.easyDays ?? [1, 1, 1, 1, 1, 1, 1])]; w[i] = Number(e.target.value); update({ easyDays: w }); }}>
+                <option value={1}>Normal</option><option value={0.5}>Reduced</option><option value={0.1}>Minimum</option>
+              </select>
+            </label>
+          ))}
+        </div>
+        <h3>Vacation mode</h3>
+        <p className="muted small">Going away? Your streak is paused and no new items are added. When you return, the overdue reviews are spread over several days, hardest first, instead of landing all at once.</p>
+        {s.vacation ? <button onClick={() => { const d = endVacation(); setVacMsg(`Vacation ended. Overdue reviews spread over ${d} day(s).`); }}>🏠 End vacation</button>
+          : <button onClick={() => { startVacation(); setVacMsg(''); }}>🏖️ Start vacation</button>}
+        {vacMsg && <p className="small">{vacMsg}</p>}
         <label className="toggle"><input type="checkbox" checked={s.handwriting} onChange={(e) => update({ handwriting: e.target.checked })} /> Add handwriting cards (write kanji & kana from memory once you know them)</label>
       </div>
       <div className="card settings">
@@ -85,6 +132,7 @@ export default function SettingsPage() {
           <li>JLPT word and kanji lists by <b>Jonathan Waller</b> (CC BY), via open-anki-jlpt-decks and kanji-data.</li>
           <li>Stroke order and kanji components from <b>KanjiVG</b> by Ulrich Apel (CC BY-SA 3.0).</li>
           <li>Pitch accent data from <b>Kanjium</b> (CC BY-SA 4.0); look-alike kanji from <b>Lars Yencken</b>'s kanji confusion data (CC BY 3.0); dictionary files packaged by the jisho data package (MIT).</li>
+          <li>Scheduling by <b>ts-fsrs</b> (MIT); personal parameters fitted with <b>fsrs-browser</b>, the fsrs-rs optimizer (BSD-3-Clause), both from the Open Spaced Repetition project.</li>
         </ul>
       </div>
     </div>

@@ -6,20 +6,33 @@ import { Ruby, spokenForm } from '../components/Ruby';
 import { speak, stopSpeaking } from '../lib/speech';
 import { BUILTIN_READINGS, type Passage } from '../data/readings';
 import { cardId } from '../lib/srs';
-import { hasKanji } from '../lib/japanese';
+import { InteractiveText, useLexicon, coverage, cardsFor } from '../components/Reader';
+import { tokenize } from '../lib/reader';
 
 type Doc = Passage & { id: string; level: number };
 
+const OWN = 'own';
+
 export default function Reading() {
   const [doc, setDoc] = useState<Doc | null>(null);
+  const [own, setOwn] = useState('');
   const history = useStore((s) => s.readings);
+  const cards = useStore((s) => s.cards);
+  const { content } = useContent();
+  const lex = useLexicon(content);
+  const cover = useMemo(() => {
+    const m = new Map<string, number>();
+    if (lex) for (const r of BUILTIN_READINGS) m.set(r.id, coverage(tokenize(lex, r.title + '\n' + r.passage), cards).pct);
+    return m;
+  }, [lex, cards]);
   if (doc) return <ReadingView doc={doc} onBack={() => { stopSpeaking(); setDoc(null); }} />;
   return (
     <div className="page">
       <h1>📖 Graded reading</h1>
       <p className="muted">
-        Read for meaning first without the translation, then answer the questions. Turn furigana off once a passage feels easy:
-        working out readings yourself is a harder but more effective kind of practice.
+        Read for meaning first without the translation, then answer the questions. Tap any word for its reading, meaning and form.
+        Furigana appear only on words whose reading you don't know well yet (smart furigana; change it in Settings).
+        The percentage is how much of each text you already know: 90–98% is the sweet spot for learning from reading.
       </p>
       <div className="card">
         {BUILTIN_READINGS.map((r) => {
@@ -28,10 +41,17 @@ export default function Reading() {
             <div key={r.id} className="conv-row">
               <span className="tag">{LEVEL_NAMES[r.level]}</span>
               <button className="link jp" onClick={() => setDoc(r)}><Ruby text={r.title} force /></button>
+              {cover.has(r.id) && <span className={`small cover ${(cover.get(r.id) ?? 0) >= 90 ? 'good' : ''}`} title="Words in this text you already know">{cover.get(r.id)}% known</span>}
               {h?.score !== undefined && <span className="muted small">last score {h.score}%</span>}
             </div>
           );
         })}
+      </div>
+      <div className="card">
+        <h3>Read your own text</h3>
+        <p className="muted small">Paste anything in Japanese (a news article, lyrics, a message). Every word becomes tappable, with furigana on the words you don't know yet.</p>
+        <textarea className="jp own-text" rows={5} value={own} onChange={(e) => setOwn(e.target.value)} placeholder="ここに日本語の文章を貼り付けてください。" />
+        <button className="btn primary" disabled={!own.trim()} onClick={() => setDoc({ id: OWN, level: 0, title: '', passage: own.trim(), translation: '', vocab: [], questions: [] })}>Read ▶</button>
       </div>
     </div>
   );
@@ -46,7 +66,10 @@ function ReadingView({ doc, onBack }: { doc: Doc; onBack: () => void }) {
   const settings = useStore((s) => s.settings);
   const update = useStore((s) => s.updateSettings);
   const { content } = useContent();
+  const lex = useLexicon(content);
   const [saved, setSaved] = useState(false);
+  const [highlight, setHighlight] = useState(true);
+  const cov = useMemo(() => (lex ? coverage(tokenize(lex, doc.title + '\n' + doc.passage), cards) : null), [lex, doc, cards]);
   const vocabIndex = useMemo(() => {
     const m = new Map<string, string>();
     if (content) for (const v of content.vocab.values()) m.set(v.w, v.id);
@@ -55,7 +78,7 @@ function ReadingView({ doc, onBack }: { doc: Doc; onBack: () => void }) {
 
   const answered = Object.keys(answers).length;
   const score = Math.round((100 * doc.questions.filter((q, i) => answers[i] === q.answer).length) / doc.questions.length);
-  if (answered === doc.questions.length && !saved) {
+  if (doc.questions.length && answered === doc.questions.length && !saved) {
     setSaved(true);
     addReading({ id: doc.id, level: doc.level, title: doc.title, score });
   }
@@ -65,19 +88,32 @@ function ReadingView({ doc, onBack }: { doc: Doc; onBack: () => void }) {
       <button className="link back" onClick={onBack}>← Reading</button>
       <div className="card">
         <div className="row spread">
-          <span className="tag">{LEVEL_NAMES[doc.level]}</span>
+          {doc.id === OWN ? <span className="tag">Your text</span> : <span className="tag">{LEVEL_NAMES[doc.level]}</span>}
           <div className="row">
             <label className="toggle"><input type="checkbox" checked={settings.showFurigana} onChange={(e) => update({ showFurigana: e.target.checked })} /> Furigana</label>
+            <label className="toggle" title="Hide furigana on words whose reading you know"><input type="checkbox" checked={settings.smartFurigana} disabled={!settings.showFurigana} onChange={(e) => update({ smartFurigana: e.target.checked })} /> Smart</label>
+            <label className="toggle" title="Underline words you haven't learned"><input type="checkbox" checked={highlight} onChange={(e) => setHighlight(e.target.checked)} /> Mark new words</label>
             <button onClick={() => speak(spokenForm(doc.title + '。' + doc.passage))}>🔊 Read aloud</button>
             <button onClick={() => stopSpeaking()}>■</button>
           </div>
         </div>
-        <h2 className="jp"><Ruby text={doc.title} /></h2>
-        <div className="passage jp">{doc.passage.split(/\n+/).map((p, i) => <p key={i}><Ruby text={p} /></p>)}</div>
-        <button className="link" onClick={() => setShowEn(!showEn)}>{showEn ? 'Hide' : 'Show'} translation</button>
+        {cov && (
+          <div className="coverage">
+            <div className="bar"><div style={{ width: `${cov.pct}%` }} /></div>
+            <span className="small">You know <strong>{cov.pct}%</strong> of the words here ({cov.known}/{cov.total}).</span>
+            {cov.unknown.length > 0 && (
+              <button className="link small" onClick={() => addCards(cov.unknown.flatMap((t) => cardsFor(t.vocab!.id, t.vocab!.w)))}>
+                + Add the {cov.unknown.length} new word{cov.unknown.length === 1 ? '' : 's'} to reviews (learn them first, then read)
+              </button>
+            )}
+          </div>
+        )}
+        {doc.title && <h2 className="jp"><Ruby text={doc.title} /></h2>}
+        <InteractiveText text={doc.passage} highlight={highlight} />
+        {doc.translation && <button className="link" onClick={() => setShowEn(!showEn)}>{showEn ? 'Hide' : 'Show'} translation</button>}
         {showEn && <div className="translation">{doc.translation.split(/\n+/).map((p, i) => <p key={i}>{p}</p>)}</div>}
       </div>
-      <div className="card">
+      {doc.vocab.length > 0 && <div className="card">
         <h3>Key vocabulary</h3>
         {doc.vocab.map((w, i) => {
           const id = vocabIndex.get(w.word);
@@ -85,12 +121,12 @@ function ReadingView({ doc, onBack }: { doc: Doc; onBack: () => void }) {
           return (
             <div key={i} className="ex-row">
               <button className="icon-btn" onClick={() => speak(w.reading)}>🔊</button> <strong className="jp">{w.word}</strong> <span className="muted">【{w.reading}】</span> {w.meaning}{' '}
-              {id && <button className="link small" disabled={!!has} onClick={() => addCards(hasKanji(w.word) ? [cardId('vocab', id, 'meaning'), cardId('vocab', id, 'reading')] : [cardId('vocab', id, 'meaning')])}>{has ? '✓ in reviews' : '+ review'}</button>}
+              {id && <button className="link small" disabled={!!has} onClick={() => addCards(cardsFor(id, w.word))}>{has ? '✓ in reviews' : '+ review'}</button>}
             </div>
           );
         })}
-      </div>
-      <div className="card">
+      </div>}
+      {doc.questions.length > 0 && <div className="card">
         <h3>Comprehension</h3>
         {doc.questions.map((q, i) => (
           <div key={i} className="rq">
@@ -104,7 +140,7 @@ function ReadingView({ doc, onBack }: { doc: Doc; onBack: () => void }) {
           </div>
         ))}
         {answered === doc.questions.length && <p className="result-line">Score: <strong>{score}%</strong></p>}
-      </div>
+      </div>}
     </div>
   );
 }

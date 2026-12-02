@@ -31,6 +31,9 @@ The **Today** button is the main way to study. It builds one session that fits y
 | Technique | How the app uses it |
 |---|---|
 | **Spaced repetition (FSRS)** | Every item is scheduled with FSRS, the memory model modern Anki uses. It predicts when you're about to forget and schedules the review just before. You choose the target retention (default 90%). |
+| **Personal memory model** | Every review is logged. After 400+ reviews, **Settings → Personalise memory model** fits the 21 FSRS parameters to *your* history with the official FSRS optimizer (compiled to WebAssembly, runs on your device), as Anki's "Optimize" button does. |
+| **Load balancing & easy days** | Instead of a random day within each review's allowed range, reviews go to the least busy day, so the workload stays even. Weekdays can be set to Reduced or Minimum: reviews are steered away from them and that day's budget shrinks. |
+| **Vacation mode & streak freezes** | Vacation mode pauses your streak and new items. On your return, the overdue pile is spread over several days, hardest first. Every 7-day streak earns a streak freeze (hold up to 2), and one covers a missed day automatically. |
 | **Time-budgeted planning** | You set minutes per day. The app measures how long your reviews and new items actually take, then plans reviews plus only as many new items as that budget can **sustain** long-term, since every new item creates weeks of future reviews. |
 | **Backlog triage** | If you fall behind, new items pause, and the reviews you're most likely to still remember go first: a quick success keeps them alive, while badly decayed cards cost a full relearn either way. |
 | **Retrieval practice** | New items aren't flashcard-flipped. You see each one once, then must *recall* it twice at growing gaps: recognition first, then production (type the Japanese from English, or pick the kanji from its meaning). Mistakes send it back a step. |
@@ -40,6 +43,8 @@ The **Today** button is the main way to study. It builds one session that fits y
 | **Progressive difficulty** | Harder card types unlock as memories stabilize: listening (audio → meaning) after ~1 week, English → Japanese production after ~3 weeks, and handwriting from memory for kanji and kana. |
 | **Interleaving & sibling burying** | Card types are mixed within a session, and only one card per item is shown per day so one card doesn't give away its sibling. |
 | **Speed-aware grading** | Typed and handwritten answers suggest a grade from correctness and response time; press Enter to accept it. |
+| **Answer, don't just flip** | Grammar reviews are answered too: kana answers are typed, others picked from options that are usually other forms of the same word (新しい vs 新しく / 新しかった / 新しくて). |
+| **Mistakes explained** | A wrong typed answer says *why*: a missed long vowel or small っ, wrong voicing (with a rendaku note), another reading of the same kanji, a homophone's reading, a look-alike kanji's reading, a look-alike kana (シ/ツ, ぬ/め, with how to tell them apart), or another verb form. The item's full details open automatically. |
 | **Leech handling** | Cards you keep forgetting are flagged, and you're prompted to write a mnemonic, the most effective fix. Leech practice is one click from the home page. |
 | **Feedback loop** | The home page shows measured retention vs. target, a 14-day review forecast, your sustainable pace, and an estimated time to finish each level. |
 
@@ -54,8 +59,9 @@ The **Today** button is the main way to study. It builds one session that fits y
 | **Kanji** | 2,211 JLPT kanji with components from KanjiVG: the meaning part, the **sound part** and its sound family (e.g. 青 → 晴 清 静 精 請, all せい), kanji that use it as a part, look-alikes to avoid, and its readings grouped with the words that use them. |
 | **Kana** | Every kana with stroke order, a mnemonic, and the kanji it descended from (あ ← 安, カ ← 加). |
 | **Conjugation** | An engine driven by JMdict's verb classes covers all forms (ます, て, ない, potential, passive, causative, causative-passive, conditionals…), with rules explained. Conjugation tables on every verb and adjective, a drill page, and conjugation cards in your reviews. |
-| **Practice** | Endless extra practice generated from what you've studied (optionally stretching into upcoming units), in 20 formats: sentence meaning, listening, dictation, kanji readings in context, missing word, particles, sentence building, match pairs, true/false, same-sound kanji, opposites, transitive/intransitive pairs, conjugation with trap answers, typed conjugation, guessing readings from sound parts, kanji, vocabulary, grammar, numbers & counters (prices, dates, times, counters with all their sound changes), and number listening. Modes: **Daily mix** (3 hearts, combo multiplier), **Speed round** (60 s), **Weak spots** (your practice misses plus fragile review cards), focused sets for sentences, grammar, kanji, listening and numbers, and a custom mix. Practice doesn't touch the review schedule; misses feed Weak spots until you get them right. |
-| **Reading** | 10 graded passages from N5 to N1 (diary, email, essays, a news-style article, an editorial, a literary essay) with furigana toggle, read-aloud, vocabulary and comprehension questions. |
+| **Practice** | Endless extra practice generated from what you've studied (optionally stretching into upcoming units), in 21 formats: sentence meaning, listening, dictation, kanji readings in context, missing word, particles, sentence building, match pairs, true/false, same-sound kanji, look-alike kanji (未/末, 待/持, and words with one kanji swapped), opposites, transitive/intransitive pairs, conjugation with trap answers, typed conjugation, guessing readings from sound parts, kanji, vocabulary, grammar, numbers & counters (prices, dates, times, counters with all their sound changes), and number listening. Modes: **Daily mix** (3 hearts, combo multiplier), **Speed round** (60 s), **Weak spots** (your practice misses plus fragile review cards), focused sets for sentences, grammar, kanji, listening and numbers, and a custom mix. Practice doesn't touch the review schedule; misses feed Weak spots until you get them right. |
+| **Reading** | 10 graded passages from N5 to N1 (diary, email, essays, a news-style article, an editorial, a literary essay) with read-aloud, vocabulary and comprehension questions, or **paste your own text**. Every word is tappable: reading, meaning, the form it's in (食べられませんでした → potential + polite past negative of 食べる) and a one-tap "add to reviews". **Smart furigana** show readings only on words you don't know well yet, everywhere in the app. Each text shows the **% of its words you already know**, and the new words can be added to reviews before reading. |
+| **Mock JLPT** | Timed tests for N5–N1 laid out like the real exam: 漢字読み (kanji reading in context, with long-vowel/っ/voicing traps), 表記 (orthography, with look-alike and same-sound kanji), 文脈規定 (word in context), grammar, reading (passages and sentences), and listening. Scored on the official scale with the real pass marks (N1 100, N2 90, N3 95, N4 90, N5 80 out of 180) and section minimums, with a review of every mistake. |
 | **Writing** | Stroke-order animation, tracing and writing from memory, with every stroke checked for shape, position and direction. Handwriting cards are added to reviews automatically. |
 | **Typing** | Timed drills: kana speed, word readings, dictation, full sentences with your OS Japanese keyboard. |
 | **Speaking** | Shadowing real Tatoeba sentences and grammar examples with text-to-speech (normal and slow) and pronunciation scoring. |
@@ -77,6 +83,20 @@ Progress is stored in your browser (IndexedDB). Use **Settings → Export backup
 - Text-to-speech uses your OS's Japanese voice (install one if none is listed in Settings).
 - Speech recognition (speaking drills) uses the browser's built-in engine: Chrome and Edge (which send audio to their cloud service), or Safari 17+. Everything else is fully local.
 
+## Ideas taken from other apps
+
+Before this round of changes we looked at what the best-regarded Japanese and SRS tools do better, and adopted the ideas that fit an offline app:
+
+| From | Idea | Here |
+|---|---|---|
+| Anki (FSRS 5/6, 23.10+) | Fit the scheduler to your own history; load balancing; easy days | Personal memory model, load balancing, easy days |
+| WaniKani & its userscripts | Vacation mode; item info shown after a wrong answer; explaining *what* you confused it with | Vacation mode, mistakes explained, details on a miss |
+| Bunpro | Grammar reviewed by producing the answer, not self-grading | Typed / choice grammar reviews |
+| Satori Reader | Furigana only on words you don't know; tap any word | Smart furigana, tap-to-look-up |
+| Yomitan / jpdb.io | Popup dictionary with deinflection; known-word coverage of a text; learn a text's new words first | Reader popup, coverage %, "add the new words" |
+| Duolingo | Streak freezes that protect a habit after one missed day | Streak freezes |
+| Skritter / Renshuu / MaruMori | Look-alike kanji drills; JLPT-style mock tests | Look-alike practice, Mock JLPT |
+
 ## Project layout
 
 ```
@@ -90,7 +110,11 @@ src/components/Insights.tsx    word & kanji explanations (breakdown, components,
 src/lib/srs.ts          FSRS scheduling, card types
 src/lib/planner.ts      daily plan, time budget, review prioritization, forecasts
 src/components/Learn.tsx       learning loop for new items
-src/components/ReviewCard.tsx  review card types (typed, listening, production, handwriting)
+src/components/ReviewCard.tsx  review card types (typed, listening, production, handwriting, grammar choice)
+src/lib/optimizer.ts    personal FSRS parameters from the review log (fsrs-browser, WebAssembly)
+src/lib/reader.ts       tokenizer for tap-to-look-up (dictionary lattice + inflections), smart furigana, coverage
+src/lib/feedback.ts     explanations for wrong answers
+src/lib/mock.ts         mock JLPT builder and scaled scoring
 src/pages/              one file per screen
 ```
 
@@ -100,4 +124,5 @@ src/pages/              one file per screen
 - JLPT lists: Jonathan Waller (CC BY), via [open-anki-jlpt-decks](https://github.com/jamsinclair/open-anki-jlpt-decks) and [kanji-data](https://github.com/davidluzgouveia/kanji-data) (MIT)
 - Stroke order and kanji components: [KanjiVG](https://kanjivg.tagaini.net) by Ulrich Apel (CC BY-SA 3.0)
 - Pitch accent: [Kanjium](https://github.com/mifunetoshiro/kanjium) (CC BY-SA 4.0); look-alike kanji: Lars Yencken's kanji confusion datasets (CC BY 3.0)
+- Personal FSRS parameters: [fsrs-browser](https://github.com/open-spaced-repetition/fsrs-browser) (BSD-3-Clause), the fsrs-rs optimizer compiled to WebAssembly; scheduling by [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (MIT)
 - The dictionary and sentence files are read from the [@johnmorrisdotca/jisho](https://www.npmjs.com/package/@johnmorrisdotca/jisho) data package (MIT code; data under the licences above), used only as data at build time

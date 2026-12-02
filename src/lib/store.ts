@@ -4,7 +4,8 @@ import { create } from 'zustand';
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware';
 import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval';
 import { loadedContent } from './data';
-import { newCard, review as srsReview, parseCardId, cardId, State, Rating, type CardRec, type Grade } from './srs';
+import type { MockResult } from './mock';
+import { newCard, review as srsReview, balance, loadByDay, retrievability, parseCardId, cardId, State, Rating, setPersonalWeights, type CardRec, type Grade } from './srs';
 
 export interface UnitProgress {
   sections: string[]; // lesson sections fully learned ('kana' | 'kanji' | 'vocab' | 'grammar')
@@ -31,6 +32,11 @@ export interface Settings {
   showFurigana: boolean;
   autoSpeak: boolean;
   reviewTyping: boolean;
+  fsrsWeights?: number[]; // personal FSRS parameters (null = defaults)
+  fsrsInfo?: { at: number; reviews: number };
+  smartFurigana: boolean; // hide furigana on words whose reading you know
+  easyDays: number[]; // workload weight per weekday (0 = Sunday): 1 normal, 0.5 reduced, 0.1 minimum
+  vacation?: number; // start time while vacation mode is on
 }
 
 /** Running averages of how long things take, used to plan sessions that fit the time budget. */
@@ -42,11 +48,14 @@ interface StoreState {
   units: Record<string, UnitProgress>;
   exams: Record<string, { score: number; passed: boolean; at: number }>;
   cards: Record<string, CardRec>;
+  revlog: Record<string, number[]>; // card id → [day, rating, …] for the FSRS optimizer
+  streakFreeze: { have: number; frozen: string[]; lastEarned?: string };
   days: Record<string, DayLog>;
   notes: Record<string, string>;
   lessons: Record<string, number>; // lesson id → when it was completed
   practice: { best: Record<string, number>; misses: Record<string, number>; answered: number };
   readings: { id: string; level: number; title: string; at: number; score?: number }[];
+  mocks: MockResult[];
 
   updateSettings: (s: Partial<Settings>) => void;
   markSection: (unitId: string, section: string) => void;
@@ -63,7 +72,13 @@ interface StoreState {
   practiceAnswer: (item: string | undefined, ok: boolean) => void;
   practiceBest: (mode: string, score: number) => boolean;
   addReading: (r: { id: string; level: number; title: string; score?: number }) => void;
+  addMock: (r: MockResult) => void;
   importState: (json: string) => void;
+  /** Covers missed days with streak freezes (or vacation); returns the days covered. */
+  applyFreezes: () => string[];
+  startVacation: () => void;
+  /** Ends vacation mode and spreads the overdue backlog over the next days. Returns the number of days used. */
+  endVacation: () => number;
   reset: () => void;
 }
 
@@ -74,9 +89,10 @@ const defaults = {
   settings: {
     name: '', dailyMinutes: 20, maxNewPerDay: 15, retention: 0.9, handwriting: true,
     voiceURI: '', speechRate: 0.9, showFurigana: true, autoSpeak: true, reviewTyping: true,
+    easyDays: [1, 1, 1, 1, 1, 1, 1], smartFurigana: true,
   } as Settings,
   timing: { secPerReview: 9, secPerNew: 35, samplesReview: 0, samplesNew: 0 } as Timing,
-  units: {}, exams: {}, cards: {}, days: {}, notes: {}, lessons: {}, readings: [],
+  units: {}, exams: {}, cards: {}, revlog: {}, streakFreeze: { have: 0, frozen: [] as string[] }, days: {}, notes: {}, lessons: {}, readings: [], mocks: [] as MockResult[],
   practice: { best: {}, misses: {}, answered: 0 },
 };
 
@@ -90,6 +106,20 @@ const XP: Partial<Record<keyof DayLog, number>> = { reviews: 1, correct: 1, lear
 const DAY = 86400000;
 // Ignore idle time: a single answer longer than this is counted as this long.
 const MAX_ANSWER_MS = 60000;
+
+const dayNo = (t = Date.now()) => Math.floor(t / 86400000);
+const logged = (revlog: Record<string, number[]>, ids: string[], grade: number) => {
+  const out = { ...revlog };
+  for (const id of ids) out[id] = [...(out[id] ?? []), dayNo(), grade];
+  return out;
+};
+
+/** Workload weight for the day `offset` days from today (easy days). */
+export const dayWeight = (settings: Settings, offset = 0) => {
+  const d = new Date(); d.setDate(d.getDate() + offset);
+  return settings.easyDays?.[d.getDay()] ?? 1;
+};
+const addDays = (key: string, n: number) => { const [y, m, d] = key.split('-').map(Number); return todayKey(new Date(y, m - 1, d + n)); };
 
 /** Exponential moving average that starts as a plain mean, so early estimates settle fast. */
 const ema = (avg: number, n: number, x: number) => avg + (x - avg) / Math.min(n + 1, 30);
@@ -135,12 +165,21 @@ export const useStore = create<StoreState>()(
           day[k] += v;
           xp += (XP[k] ?? 0) * v;
         }
+        const firstToday = !(get().days[key]?.xp) && day.xp + xp > 0;
         day.xp += xp;
-        return { days: { ...get().days, [key]: day } };
+        const days = { ...get().days, [key]: day };
+        // a streak freeze is earned for every 7 days of streak (holding at most 2)
+        const sf = get().streakFreeze;
+        if (firstToday && sf.lastEarned !== key && sf.have < 2) {
+          const n = streak(days, sf.frozen);
+          if (n > 0 && n % 7 === 0) return { days, streakFreeze: { ...sf, have: sf.have + 1, lastEarned: key } };
+        }
+        return { days };
       };
+      const weightOf = () => { const st = get().settings; return (o: number) => dayWeight(st, o); };
       return {
         ...defaults,
-        updateSettings: (s) => set({ settings: { ...get().settings, ...s } }),
+        updateSettings: (s) => { const settings = { ...get().settings, ...s }; setPersonalWeights(settings.fsrsWeights); set({ settings }); },
         markSection: (unitId, section) => {
           const u = get().units[unitId] ?? { sections: [], passed: false, best: 0 };
           if (u.sections.includes(section)) return;
@@ -175,6 +214,7 @@ export const useStore = create<StoreState>()(
           const t = Math.min(ms, 5 * MAX_ANSWER_MS) / 1000;
           set({
             cards,
+            revlog: logged(get().revlog, ids, grade),
             timing: { ...timing, secPerNew: ema(timing.secPerNew, timing.samplesNew, t), samplesNew: timing.samplesNew + 1 },
             ...dayWith({ learned: 1, ms: Math.min(ms, 5 * MAX_ANSWER_MS) }),
           });
@@ -185,16 +225,17 @@ export const useStore = create<StoreState>()(
           const cards = { ...get().cards };
           const now = Date.now();
           let n = 0;
-          for (const id of ids) if (!cards[id]) { cards[id] = srsReview(newCard(id, now), grade, settings.retention, now); n++; }
+          const load = loadByDay(cards, now), w = weightOf();
+          for (const id of ids) if (!cards[id]) { cards[id] = balance(srsReview(newCard(id, now), grade, settings.retention, now), load, w, now); n++; }
           if (n) set({ cards });
         },
         gradeCard: (id, grade, ms) => {
           const { cards: all, settings, timing } = get();
           const rec = all[id];
           if (!rec) return;
-          const next = srsReview(rec, grade, settings.retention);
-          const cards = { ...all, [id]: next };
           const now = Date.now();
+          const next = balance(srsReview(rec, grade, settings.retention, now), loadByDay(all, now), weightOf(), now);
+          const cards = { ...all, [id]: next };
           for (const f of followUps(next, cards, settings.handwriting)) {
             // start follow-ups tomorrow so they don't pile onto today's session
             cards[f] = { ...newCard(f, now), due: now + DAY };
@@ -204,6 +245,7 @@ export const useStore = create<StoreState>()(
           const t = ms !== undefined ? Math.min(ms, MAX_ANSWER_MS) : 0;
           set({
             cards,
+            revlog: logged(get().revlog, [id], grade),
             timing: ms !== undefined ? { ...timing, secPerReview: ema(timing.secPerReview, timing.samplesReview, t / 1000), samplesReview: timing.samplesReview + 1 } : timing,
             ...dayWith({ reviews: 1, correct: pass ? 1 : 0, rv: wasReview ? 1 : 0, rvPass: wasReview && pass ? 1 : 0, ms: t }),
           });
@@ -226,14 +268,49 @@ export const useStore = create<StoreState>()(
           return true;
         },
         markLesson: (id) => { if (!get().lessons[id]) set({ lessons: { ...get().lessons, [id]: Date.now() }, ...dayWith({}, 20) }); },
+        addMock: (r) => set({ mocks: [r, ...get().mocks].slice(0, 100), ...dayWith({}, r.passed ? 100 : 30) }),
         addReading: (r) => set({ readings: [{ ...r, at: Date.now() }, ...get().readings].slice(0, 200) }),
         importState: (json) => {
           const data = JSON.parse(json);
           const s = data.state ?? data;
           if (typeof s !== 'object' || !s.cards) throw new Error('Not a backup file');
-          set({ ...defaults, ...s, settings: { ...defaults.settings, ...s.settings }, timing: { ...defaults.timing, ...s.timing } });
+          const settings = { ...defaults.settings, ...s.settings };
+          setPersonalWeights(settings.fsrsWeights);
+          set({ ...defaults, ...s, settings, timing: { ...defaults.timing, ...s.timing }, streakFreeze: { ...defaults.streakFreeze, ...s.streakFreeze } });
         },
-        reset: () => set({ ...defaults }),
+        applyFreezes: () => {
+          const { days, streakFreeze: sf, settings } = get();
+          const today = todayKey();
+          const missing: string[] = [];
+          let k = addDays(today, -1);
+          for (let i = 0; i < 60; i++, k = addDays(k, -1)) {
+            if ((days[k]?.xp ?? 0) > 0 || sf.frozen.includes(k)) break;
+            missing.push(k);
+            if (i === 59) return []; // no recent activity: nothing to protect
+          }
+          if (!missing.length || !Object.keys(days).some((d) => d < missing[missing.length - 1] && (days[d]?.xp ?? 0) > 0)) return [];
+          if (settings.vacation) { set({ streakFreeze: { ...sf, frozen: [...sf.frozen, ...missing].slice(-400) } }); return missing; }
+          if (missing.length > sf.have) return [];
+          set({ streakFreeze: { ...sf, have: sf.have - missing.length, frozen: [...sf.frozen, ...missing].slice(-400) } });
+          return missing;
+        },
+        startVacation: () => { get().applyFreezes(); set({ settings: { ...get().settings, vacation: Date.now() } }); },
+        endVacation: () => {
+          get().applyFreezes();
+          const { cards: all, settings, timing, streakFreeze: sf } = get();
+          const now = Date.now();
+          const today = todayKey();
+          const frozen = (get().days[today]?.xp ?? 0) > 0 || sf.frozen.includes(today) ? sf.frozen : [...sf.frozen, today];
+          // overdue reviews: least-remembered first, spread so each day stays within ~60% of the time budget
+          const overdue = Object.values(all).filter((c) => c.state === State.Review && c.due <= now)
+            .sort((a, b) => retrievability(a, now) - retrievability(b, now));
+          const perDay = Math.max(10, Math.floor((settings.dailyMinutes * 60 * 0.6) / timing.secPerReview));
+          const cards = { ...all };
+          overdue.forEach((c, i) => { const d = Math.floor(i / perDay); if (d > 0) cards[c.id] = { ...c, due: now + d * DAY - 3600000 }; });
+          set({ cards, settings: { ...settings, vacation: undefined }, streakFreeze: { ...sf, frozen } });
+          return Math.ceil(overdue.length / perDay);
+        },
+        reset: () => { setPersonalWeights(null); set({ ...defaults }); },
       };
     },
     {
@@ -247,11 +324,12 @@ export const useStore = create<StoreState>()(
         return p;
       },
       partialize: (s) => ({
-        settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, days: s.days, notes: s.notes, lessons: s.lessons, practice: s.practice, readings: s.readings,
+        settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, revlog: s.revlog, streakFreeze: s.streakFreeze, days: s.days, notes: s.notes, lessons: s.lessons, practice: s.practice, readings: s.readings, mocks: s.mocks,
       }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<StoreState>;
-        return { ...current, ...p, settings: { ...current.settings, ...p.settings }, timing: { ...current.timing, ...p.timing }, practice: { ...current.practice, ...p.practice } };
+        setPersonalWeights(p.settings?.fsrsWeights);
+        return { ...current, ...p, settings: { ...current.settings, ...p.settings }, timing: { ...current.timing, ...p.timing }, practice: { ...current.practice, ...p.practice }, streakFreeze: { ...current.streakFreeze, ...p.streakFreeze } };
       },
     },
   ),
@@ -262,16 +340,23 @@ export function exportState() {
   return JSON.stringify({
     app: 'nihongo-path',
     exportedAt: new Date().toISOString(),
-    state: { settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, days: s.days, notes: s.notes, lessons: s.lessons, practice: s.practice, readings: s.readings },
+    state: { settings: s.settings, timing: s.timing, units: s.units, exams: s.exams, cards: s.cards, revlog: s.revlog, streakFreeze: s.streakFreeze, days: s.days, notes: s.notes, lessons: s.lessons, practice: s.practice, readings: s.readings, mocks: s.mocks },
   });
 }
 
-export function streak(days: Record<string, DayLog>) {
+/** Days in a row with study. Days covered by a streak freeze or vacation keep the streak alive without adding to it. */
+export function streak(days: Record<string, DayLog>, frozen: string[] = []) {
   let n = 0;
   const d = new Date();
   const active = (k: string) => (days[k]?.xp ?? 0) > 0;
+  const kept = new Set(frozen);
   if (!active(todayKey(d))) d.setDate(d.getDate() - 1); // today not done yet doesn't break the streak
-  while (active(todayKey(d))) { n++; d.setDate(d.getDate() - 1); }
+  for (;;) {
+    const k = todayKey(d);
+    if (active(k)) n++;
+    else if (!kept.has(k)) break;
+    d.setDate(d.getDate() - 1);
+  }
   return n;
 }
 

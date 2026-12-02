@@ -1,5 +1,5 @@
 // Offline support: caches the app shell, code and study data.
-const CACHE = 'nihongo-path-v4';
+const CACHE = 'nihongo-path-v5';
 const put = (req, res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); } return res; };
 const cached = (req) => caches.match(req, { ignoreVary: true });
 

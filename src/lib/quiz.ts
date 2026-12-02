@@ -1,5 +1,7 @@
 // Builds checkpoint / exam / practice questions from study items.
 import type { Content, Kanji, Unit, Vocab } from './data';
+import { loadedContent } from './data';
+import { formDistractors } from './reader';
 import { splitForms, allReadings } from './data';
 import { GRAMMAR, grammarById, clozeParts, type GrammarPoint } from '../data/grammar';
 import { KANA_GROUPS, ALL_KANA, type KanaChar } from '../data/kana';
@@ -95,7 +97,12 @@ export function grammarQuestion(g: GrammarPoint, pool: GrammarPoint[] = GRAMMAR,
   const [before, target, after] = clozeParts(ex.jp);
   // exclude related points (often near-synonyms that would also fit) and same-meaning points
   const near = pool.filter((p) => p.id !== g.id && Math.abs(p.level - g.level) <= 1 && !g.see.includes(p.id) && !p.see.includes(g.id) && !meaningsOverlap(p.meaning, g.meaning));
-  const { options, answer } = choice(target, distinct(target, near.flatMap((p) => p.examples.map((e) => clozeParts(e.jp)[1])).filter((t) => t !== target)));
+  // when the blank is one inflected word, the wrong options are its other forms (the real decision);
+  // otherwise, answers from other grammar points of about the same level
+  const c = loadedContent();
+  const forms = c && hasKanji(target) ? formDistractors(c, target) : [];
+  const wrong = forms.length >= 3 ? forms : distinct(target, near.flatMap((p) => p.examples.map((e) => clozeParts(e.jp)[1])).filter((t) => t !== target));
+  const { options, answer } = choice(target, wrong);
   return {
     id: `g:${g.id}`, instruction: 'Fill in the blank', main: `${before}＿＿${after}`, sub: ex.en, kind: 'choice', options, answer,
     reveal: `${g.pattern}: ${g.meaning}`, card: `grammar:${g.id}:cloze`, skill: 'grammar',

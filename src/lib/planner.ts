@@ -4,7 +4,7 @@ import type { Content } from './data';
 import { KANA_GROUPS } from '../data/kana';
 import { pendingItems } from './progress';
 import { itemOf, retrievability, State, type CardRec } from './srs';
-import { todayKey, type DayLog, type Settings, type Timing, type UnitProgress } from './store';
+import { todayKey, dayWeight, type DayLog, type Settings, type Timing, type UnitProgress } from './store';
 
 const DAY = 86400000;
 const startOfDay = (t = Date.now()) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
@@ -60,7 +60,9 @@ export function interleave(ids: string[]): string[] {
 
 /** New items per day that the time budget can sustain indefinitely once reviews pile up. */
 export function sustainableNewPerDay(settings: Settings, timing: Timing) {
-  const budget = settings.dailyMinutes * 60;
+  // easy days lower the average daily budget
+  const w = settings.easyDays?.length === 7 ? settings.easyDays.reduce((a, b) => a + b, 0) / 7 : 1;
+  const budget = settings.dailyMinutes * 60 * w;
   const n = Math.floor(budget / (timing.secPerNew + STEADY_REVIEWS_PER_NEW * timing.secPerReview));
   return Math.max(1, Math.min(settings.maxNewPerDay, n));
 }
@@ -71,6 +73,7 @@ export interface Plan {
   newItems: ReturnType<typeof pendingItems>;
   minutes: { reviews: number; new: number; spent: number; budget: number };
   backlog: boolean;
+  vacation: boolean;
   learnedToday: number;
   newTarget: number;
   blockedBy?: string; // unit whose checkpoint must be passed before more new material
@@ -83,7 +86,7 @@ export function dailyPlan(
   const { settings, timing } = s;
   const day = s.days[todayKey()];
   const spentSec = (day?.ms ?? 0) / 1000;
-  const budgetSec = Math.max(0, settings.dailyMinutes * 60 - spentSec);
+  const budgetSec = Math.max(0, settings.dailyMinutes * 60 * dayWeight(settings) - spentSec);
   const { queue } = buildReviewQueue(s.cards);
   const reviewCap = Math.floor(budgetSec / timing.secPerReview);
   const reviews = queue.slice(0, reviewCap);
@@ -93,7 +96,7 @@ export function dailyPlan(
   // A large backlog means the schedule is already behind: clear it before adding load.
   const backlog = queue.length > Math.max(reviewCap, 1) * 1.5;
   const pending = pendingItems(c, s.units, s.exams, s.cards, 100);
-  let n = backlog ? 0 : Math.min(newTarget - learnedToday, Math.floor(left / timing.secPerNew));
+  let n = backlog || settings.vacation ? 0 : Math.min(newTarget - learnedToday, Math.floor(left / timing.secPerNew));
   n = Math.max(0, Math.min(n, pending.length));
   const newItems = pending.slice(0, n);
   const lastUnit = c.order.find((u) => u.kind !== 'exam' && !s.units[u.id]?.passed && !pending.some((p) => p.unit === u));
@@ -101,8 +104,9 @@ export function dailyPlan(
     reviews,
     allDue: queue,
     newItems,
-    minutes: { reviews: (reviews.length * timing.secPerReview) / 60, new: (n * timing.secPerNew) / 60, spent: spentSec / 60, budget: settings.dailyMinutes },
+    minutes: { reviews: (reviews.length * timing.secPerReview) / 60, new: (n * timing.secPerNew) / 60, spent: spentSec / 60, budget: Math.round(settings.dailyMinutes * dayWeight(settings)) },
     backlog,
+    vacation: !!settings.vacation,
     learnedToday,
     newTarget,
     blockedBy: pending.length === 0 ? lastUnit?.id : undefined,

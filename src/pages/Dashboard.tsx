@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useContent, currentUnit, isPassed } from '../lib/progress';
 import { useStore, streak, todayKey } from '../lib/store';
@@ -17,7 +17,11 @@ function Home({ content }: { content: Content }) {
   const s = useStore();
   const plan = useMemo(() => dailyPlan(content, s), [content, s]);
   const today = s.days[todayKey()];
-  const st = streak(s.days);
+  const st = streak(s.days, s.streakFreeze.frozen);
+  const [covered, setCovered] = useState<string[]>([]);
+  const [backMsg, setBackMsg] = useState('');
+  const applyFreezes = s.applyFreezes;
+  useEffect(() => { setCovered(applyFreezes()); }, [applyFreezes]);
   const all = Object.values(s.cards);
   const m = { learning: 0, young: 0, mature: 0, burned: 0 };
   for (const c of all) m[masteryOf(c)]++;
@@ -39,13 +43,25 @@ function Home({ content }: { content: Content }) {
           <h1>{s.settings.name ? `おかえり、${s.settings.name}さん!` : 'ようこそ! Welcome!'}</h1>
           <p className="muted">Stage: <strong>{LEVEL_NAMES[cur.level]}</strong> · {stage.tagline}</p>
         </div>
-        <div className="streak" title="Days in a row with study activity">🔥 {st} day{st === 1 ? '' : 's'}</div>
+        <div className="streak" title={`Days in a row with study activity. Streak freezes: ${s.streakFreeze.have}/2 (one is earned every 7 days of streak and covers a missed day automatically).`}>
+          🔥 {st} day{st === 1 ? '' : 's'}{s.streakFreeze.have > 0 && <span className="freeze"> · 🧊{s.streakFreeze.have}</span>}
+        </div>
       </header>
+      {covered.length > 0 && !s.settings.vacation && (
+        <p className="card notice">🧊 A streak freeze covered {covered.length === 1 ? 'yesterday' : `${covered.length} missed days`}, so your streak is safe. Welcome back!</p>
+      )}
+      {s.settings.vacation ? (
+        <section className="card notice">
+          🏖️ <strong>Vacation mode</strong> since {new Date(s.settings.vacation).toLocaleDateString()}: your streak is paused and no new items are scheduled.
+          Reviews are still here if you want them.
+          {' '}<button className="btn primary" onClick={() => { const d = s.endVacation(); setBackMsg(d > 1 ? `Welcome back! Your overdue reviews are spread over the next ${d} days, hardest first.` : 'Welcome back!'); }}>I'm back</button>
+        </section>
+      ) : backMsg && <p className="card notice">{backMsg}</p>}
 
       <section className="card plan">
         <div className="plan-main">
           <div>
-            <div className="stat-label">Today's session · {s.settings.dailyMinutes} min budget</div>
+            <div className="stat-label">Today's session · {plan.minutes.budget} min budget{plan.minutes.budget < s.settings.dailyMinutes && ' (easy day)'}</div>
             {work > 0 ? (
               <div className="plan-items">
                 <span><strong>{plan.reviews.length}</strong> review{plan.reviews.length === 1 ? "" : "s"} <span className="muted">~{Math.round(plan.minutes.reviews)} min</span></span>
@@ -54,9 +70,9 @@ function Home({ content }: { content: Content }) {
             ) : (
               <div className="plan-items"><span>{plan.blockedBy ? 'Reviews done. Next step: pass your checkpoint.' : spent > 0 ? "Today's plan is done. お疲れ様!" : 'Nothing due right now.'}</span></div>
             )}
-            <div className="bar"><div style={{ width: `${Math.min(100, (100 * spent) / s.settings.dailyMinutes)}%` }} /></div>
+            <div className="bar"><div style={{ width: `${Math.min(100, (100 * spent) / Math.max(1, plan.minutes.budget))}%` }} /></div>
             <div className="muted small">
-              {Math.round(spent)} of {s.settings.dailyMinutes} min studied today
+              {Math.round(spent)} of {plan.minutes.budget} min studied today
               {plan.backlog && ' · You have a review backlog, so new items are paused until it is cleared (the most-recallable cards go first).'}
               {plan.allDue.length > plan.reviews.length && !plan.backlog && ` · ${plan.allDue.length - plan.reviews.length} more reviews due beyond your budget`}
             </div>

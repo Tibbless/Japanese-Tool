@@ -15,6 +15,7 @@ const SettingsPage = lazy(() => import('./pages/Settings'));
 const Conjugation = lazy(() => import('./pages/Conjugation'));
 const Guide = lazy(() => import('./pages/Guide'));
 const Practice = lazy(() => import('./pages/Practice'));
+const Mock = lazy(() => import('./pages/Mock'));
 
 const NAV = [
   ['/', '🏠', 'Home'],
@@ -22,6 +23,7 @@ const NAV = [
   ['/guide', '📘', 'Guide'],
   ['/study', '🎯', 'Today'],
   ['/practice', '🎲', 'Practice'],
+  ['/mock', '📝', 'Mock JLPT'],
   ['/read', '📖', 'Reading'],
   ['/write', '✍️', 'Writing'],
   ['/type', '⌨️', 'Typing'],
@@ -64,6 +66,7 @@ export default function App() {
           <Route path="/conjugate" element={<Conjugation />} />
           <Route path="/speak" element={<Speaking />} />
           <Route path="/read" element={<Reading />} />
+          <Route path="/mock" element={<Mock />} />
           <Route path="/dictionary" element={<Dictionary />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<p>Page not found.</p>} />

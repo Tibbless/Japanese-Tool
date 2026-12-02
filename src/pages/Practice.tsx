@@ -13,7 +13,7 @@ const MODES: Mode[] = [
   { id: 'weak', icon: '🩹', name: 'Weak spots', desc: 'Items you missed here recently, plus fragile or forgotten cards from your reviews.', types: ['vocab', 'kanji', 'grammar', 'readctx', 'tf', 'cloze', 'meaning', 'match'], n: 15, weak: true },
   { id: 'sentences', icon: '💬', name: 'Real sentences', desc: 'Understand, listen to, dictate and rebuild real sentences that use your words.', types: ['meaning', 'listen', 'dictation', 'readctx', 'cloze', 'particle', 'order'], n: 15 },
   { id: 'grammar', icon: '🧩', name: 'Grammar & conjugation', desc: 'Cloze, particles, conjugation traps, transitive pairs and sentence building.', types: ['grammar', 'particle', 'conj', 'conjtype', 'trans', 'order'], n: 15 },
-  { id: 'kanji', icon: '漢', name: 'Kanji & readings', desc: 'Readings in context, same-sound words, sound-part guesses and matching.', types: ['kanji', 'readctx', 'homophone', 'sound', 'match', 'tf'], n: 15 },
+  { id: 'kanji', icon: '漢', name: 'Kanji & readings', desc: 'Readings in context, same-sound words, look-alike kanji, sound-part guesses and matching.', types: ['kanji', 'readctx', 'homophone', 'sound', 'lookalike', 'match', 'tf'], n: 15 },
   { id: 'listening', icon: '🎧', name: 'Listening', desc: 'Sentences, dictation and numbers by ear only.', types: ['listen', 'dictation', 'numlisten'], n: 12 },
   { id: 'numbers', icon: '🔢', name: 'Numbers & counters', desc: 'Prices, dates, times and counters with all their sound changes (三本 さんぼん, 八日 ようか…). Endless.', types: ['number', 'numlisten'], n: 15 },
 ];
