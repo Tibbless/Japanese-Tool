@@ -10,7 +10,7 @@ import { loadedContent } from '../lib/data';
  */
 /** The same runs build-furigana.mjs precomputes: Japanese characters (and digits), outside any markup. */
 const RUN = /\{[^|{}]+\|[^{}]+\}|([ぁ-ゖァ-ヺー一-龯㐀-䶿々〆ヶ0-9０-９]+)/g;
-/** Adds furigana markup to unannotated Japanese runs the build analysed (grammar examples, lessons, sentences). */
+/** Adds furigana markup to unannotated Japanese runs the build analyzed (grammar examples, lessons, sentences). */
 export function withFurigana(text: string): string {
   const map = loadedContent()?.furigana;
   if (!map || !/[一-龯㐀-䶿々]/.test(text)) return text;

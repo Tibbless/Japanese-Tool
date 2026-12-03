@@ -1,4 +1,4 @@
-// Reader tokens. The main path uses the morphological analyser (parser worker, see morph.ts);
+// Reader tokens. The main path uses the morphological analyzer (parser worker, see morph.ts);
 // this file also has a small dictionary-driven tokenizer (longest match against the word list,
 // with inflected forms from the conjugation engine) that is used instantly while the parser loads.
 import type { Content, Vocab } from './data';

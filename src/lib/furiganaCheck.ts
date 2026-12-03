@@ -1,12 +1,12 @@
 // Decides the furigana of a sentence from two imperfect sources: machine-made furigana that came with the
-// sentence, and the morphological analyser. Where they agree, fine. Where they disagree, the dictionary
+// sentence, and the morphological analyzer. Where they agree, fine. Where they disagree, the dictionary
 // decides; when it can't, the word gets no furigana rather than a reading that may be wrong.
 import type { MWord, Dict, JmEntry } from './morph';
 import { entryAt } from './morph';
 import { rubyFor } from './reader';
 import { toHiragana } from 'wanakana';
 
-/** Known analyser misreadings (analyser → correct), which the given furigana usually has right. */
+/** Known analyzer misreadings (analyzer → correct), which the given furigana usually has right. */
 const ANALYSER_WRONG: [string, string][] = [['いちにん', 'ひとり'], ['ににん', 'ふたり'], ['なに', 'なん'], ['ま', 'あいだ'], ['にっぽん', 'にほん'], ['ごと', 'こと'], ['たいせい', 'おおぜい'], ['か', 'した'], ['びょう', 'やまい'], ['いっさくねん', 'おととし'], ['ろ', 'つゆ']];
 
 const hira = (s: string) => toHiragana(s, { passRomaji: true });
@@ -45,9 +45,9 @@ export interface FuriganaResult { marked: string; agreed: number; fixed: number;
 
 /**
  * @param given furigana markup that came with the sentence ({漢字|かな})
- * @param words the analyser's words for the plain sentence
+ * @param words the analyzer's words for the plain sentence
  */
-export function reconcile(given: string, words: MWord[], d: Dict, log?: (kind: 'fixed' | 'dropped', word: string, given: string, analyser: string) => void): FuriganaResult {
+export function reconcile(given: string, words: MWord[], d: Dict, log?: (kind: 'fixed' | 'dropped', word: string, given: string, analyzer: string) => void): FuriganaResult {
   // the given furigana as segments with positions in the plain text
   const segs: { start: number; end: number; ruby: string }[] = [];
   let plain = '';

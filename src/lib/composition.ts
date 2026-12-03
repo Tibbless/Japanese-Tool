@@ -50,11 +50,11 @@ export function reviewComposition(text: string, prompt: Prompt, words: MWord[][]
 
   // words the dictionary doesn't know
   const unknown = [...new Set(words.flat().filter((w) => w.kind === 'word' && !w.entries.length && /[ぁ-ゖァ-ヺ一-龯]/.test(w.text) && w.text.length > 1).map((w) => w.text))];
-  if (unknown.length) out.push({ kind: 'warn', text: `Not found in the dictionary (typo, or a split the analyser couldn't make sense of?): ${unknown.join('、')}` });
+  if (unknown.length) out.push({ kind: 'warn', text: `Not found in the dictionary (typo, or a split the analyzer couldn't make sense of?): ${unknown.join('、')}` });
 
   // kana where you know the kanji
   const kanaOnly = new Map<string, string>();
-  // long kana stretches confuse the analyser (にほんご → に + ほん + ご): the word-list tokenizer, when given, is more reliable here
+  // long kana stretches confuse the analyzer (にほんご → に + ほん + ご): the word-list tokenizer, when given, is more reliable here
   if (kanaWords) for (const t of kanaWords) {
     if (!t.vocab || /[一-龯]/.test(t.text) || [...t.text].length < 2 || !/[一-龯]/.test(t.vocab.w) || t.vocab.l < level) continue;
     kanaOnly.set(t.text, t.vocab.w.split(/;\s*/)[0]);

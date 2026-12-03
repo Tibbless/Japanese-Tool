@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useContent } from '../lib/progress';
 import { useStore } from '../lib/store';
 import { LEVEL_NAMES } from '../lib/data';
@@ -23,6 +24,9 @@ export default function Reading() {
   const history = useStore((s) => s.readings);
   const cards = useStore((s) => s.cards);
   const { content } = useContent();
+  // ?level=N (from a unit page): that level's passages first
+  const want = Number(useSearchParams()[0].get('level')) || 0;
+  const list = useMemo(() => (want ? [...BUILTIN_READINGS].sort((a, b) => Number(b.level === want) - Number(a.level === want)) : BUILTIN_READINGS), [want]);
   // every passage's paragraphs, parsed together in one call
   const allParas = useMemo(() => BUILTIN_READINGS.flatMap((r) => paragraphs(r)), []);
   const { tokens } = useReaderTokens(content ? allParas : []);
@@ -44,10 +48,11 @@ export default function Reading() {
         The percentage is how much of each text you already know: 90–98% is the sweet spot for learning from reading.
       </p>
       <div className="card">
-        {BUILTIN_READINGS.map((r) => {
+        {want > 0 && !list.some((r) => r.level === want) && <p className="muted small">No passage at {LEVEL_NAMES[want]} yet: the nearest levels are below.</p>}
+        {list.map((r) => {
           const h = history.find((x) => x.id === r.id);
           return (
-            <div key={r.id} className="conv-row">
+            <div key={r.id} className={`conv-row${r.level === want ? ' current' : ''}`}>
               <span className="tag">{LEVEL_NAMES[r.level]}</span>
               <button className="link jp" onClick={() => setDoc(r)}><Ruby text={r.title} force /></button>
               {cover.has(r.id) && <span className={`small cover ${(cover.get(r.id) ?? 0) >= 90 ? 'good' : ''}`} title="Words in this text you already know">{cover.get(r.id)}% known</span>}

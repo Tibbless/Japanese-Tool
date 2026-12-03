@@ -26,7 +26,7 @@ export default function SettingsPage() {
     try {
       const { weights, reviews } = await optimize(revlog);
       update({ fsrsWeights: weights, fsrsInfo: { at: Date.now(), reviews } });
-      setOpt({ busy: false, msg: `Done: personalised from ${reviews} reviews. New intervals apply from your next review.` });
+      setOpt({ busy: false, msg: `Done: personalized from ${reviews} reviews. New intervals apply from your next review.` });
     } catch (e) { setOpt({ busy: false, msg: (e as Error).message }); }
   };
 
@@ -66,7 +66,7 @@ export default function SettingsPage() {
         </label>
         <p className="muted small">
           At your level the day splits into {(() => { const sh = strandShares(s.balance, level); return `${Math.round(sh.study * 100)}% study (reviews, new items, lessons), ${Math.round(sh.input * 100)}% reading & listening, ${Math.round(sh.output * 100)}% speaking & writing and ${Math.round(sh.fluency * 100)}% fluency (easy material, fast)`; })()}.
-          This follows Paul Nation's "four strands": courses that balance them produce learners who can use the language, not just recognise it.
+          This follows Paul Nation's "four strands": courses that balance them produce learners who can use the language, not just recognize it.
           Beginners spend more time on study because there's little they can read yet; input grows with level.
         </p>
         <label>Max new items per day <input type="number" min={1} max={100} value={s.maxNewPerDay} onChange={(e) => update({ maxNewPerDay: Math.max(1, Number(e.target.value) || 1) })} /></label>
@@ -133,7 +133,7 @@ export default function SettingsPage() {
         <div className="row">
           <button onClick={doExport}>⬇️ Export backup</button>
           <button onClick={() => fileRef.current?.click()}>⬆️ Import backup</button>
-          <input ref={fileRef} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
+          <input ref={fileRef} type="file" aria-label="Backup file to import" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && doImport(e.target.files[0])} />
           <button className="danger" onClick={() => { if (confirm('Erase ALL progress, reviews and settings? This cannot be undone.')) { reset(); setMsg('Progress reset.'); } }}>Reset everything</button>
         </div>
         {msg && <p>{msg}</p>}

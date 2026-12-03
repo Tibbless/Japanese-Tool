@@ -1,11 +1,11 @@
-// Turns the morphological analyser's output (IPADIC units: 食べ・られ・ませ・ん・でし・た) into
+// Turns the morphological analyzer's output (IPADIC units: 食べ・られ・ませ・ん・でし・た) into
 // learner-sized words (食べられませんでした = 食べる + potential/passive + polite + negative + past),
 // with readings, the dictionary form, and the matching JMdict entries.
 // Pure functions: used by the parser worker, and testable in Node.
 import { toHiragana } from 'wanakana';
 import { numberPhraseReading, parseNumber } from './numbers';
 
-/** One analyser token: surface and IPADIC details [pos1, pos2, pos3, pos4, conjType, conjForm, base, reading, pronunciation]. */
+/** One analyzer token: surface and IPADIC details [pos1, pos2, pos3, pos4, conjType, conjForm, base, reading, pronunciation]. */
 export interface RawTok { s: string; d: string[] }
 
 /** A JMdict entry: [id36, forms ("a|b#hidden"), readings, frequency band per reading ("5|99": 1 = most frequent … 99 = rare), senses [pos, glosses, marks], JLPT level or 0]. */
@@ -73,7 +73,7 @@ function label(t: RawTok): string | null {
       いる: '〜ている: ongoing action or resulting state', しまう: '〜てしまう: completely / unfortunately', ちゃう: '〜ちゃう: casual 〜てしまう', じゃう: '〜じゃう: casual 〜でしまう',
       おく: '〜ておく: in advance / leave as is', とく: '〜とく: casual 〜ておく', みる: '〜てみる: try doing', ある: '〜てある: done and left that way', いく: '〜ていく: continuing on / going away',
       くる: '〜てくる: coming toward / beginning', あげる: '〜てあげる: for someone', やる: '〜てやる: for someone (blunt)', くれる: '〜てくれる: someone does for me', もらう: '〜てもらう: get someone to do',
-      くださる: '〜てください / くださる: please (do for me)', いただく: '〜ていただく: humbly receive the favour', すぎる: '〜すぎる: too much', 始める: '〜始める: start to', だす: '〜出す: burst out / start',
+      くださる: '〜てください / くださる: please (do for me)', いただく: '〜ていただく: humbly receive the favor', すぎる: '〜すぎる: too much', 始める: '〜始める: start to', だす: '〜出す: burst out / start',
       出す: '〜出す: burst out / start', 続ける: '〜続ける: keep on', 終わる: '〜終わる: finish', 終える: '〜終える: finish', 合う: '〜合う: each other', 直す: '〜直す: redo', 込む: '〜込む: into / thoroughly',
       いらっしゃる: '〜ていらっしゃる: honorific 〜ている', おる: '〜ておる: humble 〜ている', なる: 'なる (become) / 〜ならない', できる: 'can',
     };
@@ -257,7 +257,7 @@ export function analyze(raw: RawTok[], d: Dict): MWord[] {
     if (next && (/^(だ|で|の|と|なの|なん)/.test(next.text) || next.kind === 'number' || next.pos === '名詞' && /^[時分日年月回人本枚個杯歳階週]/.test(next.text))) w.reading = 'なん';
   });
 
-  // 3. compound nouns that JMdict lists as one word (日本 + 語 → 日本語 when the analyser splits them)
+  // 3. compound nouns that JMdict lists as one word (日本 + 語 → 日本語 when the analyzer splits them)
   const out: MWord[] = [];
   for (let i = 0; i < words.length; i++) {
     const w = words[i];

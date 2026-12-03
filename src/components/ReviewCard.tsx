@@ -18,6 +18,7 @@ import { WordInsights, KanjiInsights } from './Insights';
 import { explainMiss } from '../lib/feedback';
 import { grammarQuestion } from '../lib/quiz';
 import { Marked } from './QuizRunner';
+import { rubyFor } from '../lib/reader';
 
 interface View {
   tag: string;
@@ -85,7 +86,11 @@ export function viewFor(c: Content, id: string, opts: { level: number; reps: num
       };
     }
     if (mode === 'produce') return { tag: 'Say it in Japanese', prompt: v.m.split(/[,;]/).slice(0, 3).join(', '), ask: 'Type the Japanese (reading)', typed: { accept: [...allReadings(v), ...splitForms(v.w)], input: 'kana' }, answer: full, audio: reading, noteKey: `vocab:${key}` };
-    return { tag: 'Vocab', prompt: v.w, promptSub: v.u, ask: 'Meaning?', answer: <><div className="ans-main">{v.m}</div>{v.r !== v.w && <div>{v.r}</div>}</>, audio: reading, noteKey: `vocab:${key}` };
+    // a word met before its kanji are taught (写真 in N5, its kanji in N4) gets furigana, as textbooks do
+    const cards = useStore.getState().cards;
+    const unknownKanji = [...v.w].filter(hasKanji).some((ch) => cards[`kanji:${ch}:meaning`]?.state !== 2);
+    const shown = unknownKanji && v.w !== v.r ? rubyFor(splitForms(v.w)[0], reading).map((x) => (x.ruby ? `{${x.base}|${x.ruby}}` : x.base)).join('') + (v.w.includes(';') ? v.w.slice(splitForms(v.w)[0].length) : '') : v.w;
+    return { tag: 'Vocab', prompt: shown, rubyPrompt: shown !== v.w, promptSub: v.u, ask: 'Meaning?', answer: <><div className="ans-main">{v.m}</div>{v.r !== v.w && <div>{v.r}</div>}</>, audio: reading, noteKey: `vocab:${key}` };
   }
   if (kind === 'word') {
     // a word added from reading: reviewed with the sentence it came from

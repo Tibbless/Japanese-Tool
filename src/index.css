@@ -63,7 +63,8 @@ mark { background: #ffe58a; color: #1f2328; border-radius: 4px; padding: 0 2px; 
 .row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .5rem 0; }
 .row.spread { justify-content: space-between; }
 .form-row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; margin: .5rem 0 1rem; }
-.form-row label { display: flex; align-items: center; gap: .5rem; }
+.form-row label { display: flex; align-items: center; gap: .5rem; max-width: 100%; min-width: 0; }
+.form-row select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
 .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
 .grid-2 > .card, .grid-3 > .card { margin: 0; }
@@ -386,3 +387,4 @@ ruby rt { font-size: .55em; color: var(--muted); }
 .timer.big { font-size: 3rem; }
 .talk-live { text-align: center; }
 @media (max-width: 760px) { .nav-heading { display: none; } .nav-group { display: contents; } }
+.conv-row.current { background: var(--accent-soft); border-radius: 6px; }

@@ -1,4 +1,4 @@
-// Runs the Japanese morphological analyser (Lindera with the IPADIC dictionary, WebAssembly)
+// Runs the Japanese morphological analyzer (Lindera with the IPADIC dictionary, WebAssembly)
 // and the full JMdict off the main thread. Loaded on first use; both files are cached for offline use.
 import init, { TokenizerBuilder, type Tokenizer } from 'lindera-wasm-ipadic-web';
 import { toHiragana, isRomaji } from 'wanakana';

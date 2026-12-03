@@ -127,7 +127,7 @@ export const DIALOGUES: Dialogue[] = [
       'Between friends, plain forms replace です/ます. Questions end in rising intonation or の (何したの？), not か.',
       '〜たり〜たりする lists a few examples of what you did, implying there was more.',
       'してた is the casual contraction of していた. Casual speech drops the い of ている constantly.',
-      '紅葉 is こうよう (autumn colours in general) or もみじ (maple leaves).',
+      '紅葉 is こうよう (autumn colors in general) or もみじ (maple leaves).',
     ],
   },
   {

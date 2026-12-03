@@ -1,5 +1,5 @@
 // Builds public/data/feed.json: every example sentence (Tatoeba) with the words it uses, found by the
-// same morphological analyser the app's reader uses. The app ranks these by how many of their words the
+// same morphological analyzer the app's reader uses. The app ranks these by how many of their words the
 // learner already knows, for a stream of comprehensible input (sentences at 90–100% known words).
 // Usage: node scripts/build-feed.mjs   (after build-data.mjs and build-jmdict.mjs)
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const data = path.join(root, 'public', 'data');
 const cache = path.join(root, '.data-cache');
 
-// the analyser (web build, initialised synchronously) and the app's own morph.ts, bundled for Node
+// the analyzer (web build, initialised synchronously) and the app's own morph.ts, bundled for Node
 const lindera = await import(path.join(root, 'node_modules', 'lindera-wasm-ipadic-web', 'lindera_wasm.js'));
 lindera.initSync({ module: fs.readFileSync(path.join(root, 'node_modules', 'lindera-wasm-ipadic-web', 'lindera_wasm_bg.wasm')) });
 const tb = new lindera.TokenizerBuilder();

@@ -19,7 +19,7 @@ const cardsFor = (vocabId: string, written: string) =>
 
 /**
  * Tokens for some paragraphs (furigana markup allowed): the instant word-list tokenizer first,
- * then the morphological analyser's result as soon as the parser has run.
+ * then the morphological analyzer's result as soon as the parser has run.
  */
 export function useReaderTokens(paras: string[]): { tokens: Token[][]; parsed: boolean } {
   const lex = useLexicon(loadedContent());

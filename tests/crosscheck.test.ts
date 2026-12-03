@@ -1,4 +1,4 @@
-// Cross-checks against independent sources: the morphological analyser (IPADIC) checks the conjugation
+// Cross-checks against independent sources: the morphological analyzer (IPADIC) checks the conjugation
 // engine, the grammar examples and lessons; wanakana checks the kana tables; KANJIDIC checks breakdowns.
 import { describe, it, expect, beforeAll } from 'vitest';
 import fs from 'node:fs';
@@ -17,8 +17,8 @@ const report: Record<string, string[]> = {};
 const note = (k: string, s: string) => (report[k] ??= []).push(s);
 const write = () => fs.writeFileSync('/tmp/crosscheck-report.json', JSON.stringify(report, null, 1));
 
-describe('conjugation engine vs the analyser', () => {
-  it('every conjugated form is recognised as the same verb', async () => {
+describe('conjugation engine vs the analyzer', () => {
+  it('every conjugated form is recognized as the same verb', async () => {
     const p = await getParser();
     let n = 0, bad = 0;
     for (const v of c.vocab.values()) {
@@ -27,7 +27,7 @@ describe('conjugation engine vs the analyser', () => {
       const cj = conjugate(w, r, v.c);
       if (!cj) continue;
       for (const f of cj.forms) {
-        // the analyser lists causatives and potentials as verbs of their own (働かせる, 書ける): not a test of the engine
+        // the analyzer lists causatives and potentials as verbs of their own (働かせる, 書ける): not a test of the engine
         if (['plain', 'imperative', 'prohibitive', 'sa', 'sou', 'adverb', 'causative', 'causpass', 'potential', 'passive'].includes(f.key)) continue;
         if (v.l < 4 || /[ぁ-ゖ]{2,}[一-龯]|[一-龯][ぁ-ゖ]+[一-龯]/.test(w)) continue; // N5–N4 words, no compounds (噛み切る)
         n++;
@@ -35,17 +35,17 @@ describe('conjugation engine vs the analyser', () => {
         // the first token must be the verb/adjective itself, with the right dictionary form
         const head = toks[0]?.details;
         const ok = head && (head[6] === w || head[6] === toHiragana(w) || (v.c.startsWith('vs') && head[6] === 'する') || (f.key === 'potential' && head[0] === '動詞'));
-        if (!ok) { bad++; note('conjugation', `${w} ${f.key}: ${f.text} → analyser sees ${toks.map((t) => `${t.surface}(${t.details[6]})`).join(' ')}`); }
+        if (!ok) { bad++; note('conjugation', `${w} ${f.key}: ${f.text} → analyzer sees ${toks.map((t) => `${t.surface}(${t.details[6]})`).join(' ')}`); }
       }
     }
     write();
     expect(n).toBeGreaterThan(3000);
-    // what remains are the analyser's homographs (降ります read as 降りる, はいて as はい); an engine bug would show as many more
-    expect(bad / n, `${bad} of ${n} forms not recognised; see /tmp/crosscheck-report.json`).toBeLessThan(0.03);
+    // what remains are the analyzer's homographs (降ります read as 降りる, はいて as はい); an engine bug would show as many more
+    expect(bad / n, `${bad} of ${n} forms not recognized; see /tmp/crosscheck-report.json`).toBeLessThan(0.03);
   });
 });
 
-describe('grammar examples vs the analyser', () => {
+describe('grammar examples vs the analyzer', () => {
   it('every example parses into known words', async () => {
     let words = 0, unknown = 0;
     for (const g of GRAMMAR) for (const e of g.examples) {
@@ -73,7 +73,7 @@ describe('grammar examples vs the analyser', () => {
   });
 });
 
-describe('lessons vs the analyser', () => {
+describe('lessons vs the analyzer', () => {
   it('Japanese in the lessons is made of real words', async () => {
     const RUN = /[ぁ-ゖァ-ヺー一-龯々]{3,}/g;
     let n = 0, unknown = 0;
@@ -89,8 +89,8 @@ describe('lessons vs the analyser', () => {
   });
 });
 
-describe('word readings vs the analyser', () => {
-  it('the analyser reads most written forms the way the list does', async () => {
+describe('word readings vs the analyzer', () => {
+  it('the analyzer reads most written forms the way the list does', async () => {
     const p = await getParser();
     let n = 0, differ = 0;
     for (const v of c.vocab.values()) {
@@ -99,7 +99,7 @@ describe('word readings vs the analyser', () => {
       n++;
       const r = toHiragana(p.tok.tokenize(w).map((t) => (t.details[7] !== '*' ? t.details[7] : t.surface)).join(''));
       const ok = [...splitForms(v.r), ...(v.ar ?? [])].some((x) => toHiragana(x.replace(/[～〜]/g, '')) === r || toHiragana(x.replace(/[～〜]/g, '')).replace(/する$/, '') === r);
-      if (!ok) { differ++; note('reading', `${w}: list ${v.r} · analyser ${r}`); }
+      if (!ok) { differ++; note('reading', `${w}: list ${v.r} · analyzer ${r}`); }
     }
     write();
     // single words out of context are ambiguous (今日 きょう/こんにち); a high rate would mean a data problem

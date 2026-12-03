@@ -80,8 +80,8 @@ export default function Dictionary() {
       <div className="card">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search in English, kana, romaji or kanji…" autoFocus />
         <div className="form-row">
-          <select value={kind} onChange={(e) => setKind(e.target.value as Kind)}><option value="all">Everything</option><option value="kanji">Kanji</option><option value="vocab">Vocabulary</option><option value="grammar">Grammar</option></select>
-          <select value={level} onChange={(e) => setLevel(Number(e.target.value))}><option value={0}>All levels</option>{[5, 4, 3, 2, 1].map((l) => <option key={l} value={l}>{LEVEL_NAMES[l]}</option>)}</select>
+          <select aria-label="Kind of entry" value={kind} onChange={(e) => setKind(e.target.value as Kind)}><option value="all">Everything</option><option value="kanji">Kanji</option><option value="vocab">Vocabulary</option><option value="grammar">Grammar</option></select>
+          <select aria-label="JLPT level" value={level} onChange={(e) => setLevel(Number(e.target.value))}><option value={0}>All levels</option>{[5, 4, 3, 2, 1].map((l) => <option key={l} value={l}>{LEVEL_NAMES[l]}</option>)}</select>
           <label className="toggle"><input type="checkbox" checked={onlyLearned} onChange={(e) => setOnlyLearned(e.target.checked)} /> In my reviews</label>
           <span className="muted small">{hits.length === 300 ? '300+' : hits.length} results</span>
         </div>

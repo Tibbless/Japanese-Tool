@@ -31,7 +31,7 @@ export const N5: G[] = [
   ['と (and / with)', 'and (complete list) / with (someone)', 'Noun + と + Noun', 'と joins nouns when the list is complete; や is for a partial list. With people, と means "together with": 友達と行く. As "and" it never joins verbs or sentences (use the て-form for that); と also has other jobs: quotation (と言う) and conditionals (N4).',
     [['パン[[と]]卵を買いました。', 'I bought bread and eggs.'], ['母[[と]]話しました。', 'I talked with my mother.']], ['や', 'て-form (sequence)']],
   ['や', 'and (among others)', 'Noun + や + Noun (+ など)', 'や lists examples, implying there are more. Often finished with など "etc.".',
-    [['机の上に本[[や]]ペンがあります。', 'There are books, pens and so on on the desk.'], ['りんご[[や]]みかんなどを買いました。', 'I bought apples, mandarins and such.']], ['と (and / with)']],
+    [['机の上に本[[や]]ペンがあります。', 'On the desk there are books, pens and so on.'], ['りんご[[や]]みかんなどを買いました。', 'I bought apples, mandarins and such.']], ['と (and / with)']],
   ['から〜まで', 'from ~ to/until ~', 'A から B まで', 'から marks the starting point and まで the end point, in time or space. まで alone means "until", and までに means "by (a deadline)".',
     [['九時[[から]]五時まで働きます。', 'I work from nine to five.'], ['東京から大阪[[まで]]新幹線で行きました。', 'I went from Tokyo to Osaka by Shinkansen.']], ['までに', 'から (reason)']],
   ['これ・それ・あれ・どれ', 'this / that / that over there / which', 'こ (near me) · そ (near you) · あ (far from both) · ど (question)', 'The こそあど system runs through Japanese: これ/この/ここ/こちら/こう all share こ = near the speaker. Learn the four prefixes once and you get about twenty words. それ also refers to something just mentioned.',

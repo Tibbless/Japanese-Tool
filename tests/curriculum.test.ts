@@ -6,7 +6,7 @@ import { BUILTIN_READINGS } from '../src/data/readings';
 import { DIALOGUES } from '../src/data/dialogues';
 import { PROMPTS } from '../src/data/compositions';
 import { KANA_GROUPS, ALL_KANA } from '../src/data/kana';
-import { readJson, analyserReading, getContent } from './helpers';
+import { readJson, analyzerReading, getContent } from './helpers';
 import { toHiragana } from 'wanakana';
 
 
@@ -16,7 +16,7 @@ const plain = (s: string) => s.replace(/\{([^|{}]+)\|[^{}]+\}/g, '$1');
 const punct = (s: string) => toHiragana(s).replace(/[、。！？!?「」『』（）()…・\s〜～ー]/g, '');
 
 /**
- * Compares hand-written furigana with the analyser's reading of the same sentence. The analyser (IPADIC)
+ * Compares hand-written furigana with the analyzer's reading of the same sentence. The analyzer (IPADIC)
  * has known weak spots, all checked by hand: these are its reading → the correct one. Anything else fails.
  */
 const ANALYSER_FIXES: [string, string][] = [
@@ -28,7 +28,7 @@ const ANALYSER_FIXES: [string, string][] = [
 ];
 async function furiganaDiff(text: string) {
   const mine = punct(spoken(text));
-  let theirs = punct(await analyserReading(plain(text)));
+  let theirs = punct(await analyzerReading(plain(text)));
   for (const [x, y] of ANALYSER_FIXES) theirs = theirs.split(x).join(y);
   return mine === theirs ? null : { mine, theirs };
 }
@@ -92,11 +92,11 @@ describe('graded passages', () => {
     }
     expect(bad).toEqual([]);
   });
-  it('furigana agree with the analyser (apart from its known weak spots)', async () => {
+  it('furigana agree with the analyzer (apart from its known weak spots)', async () => {
     const bad: string[] = [];
     for (const r of BUILTIN_READINGS) for (const p of [r.title, ...r.passage.split(/(?<=。)/)]) {
       const d = await furiganaDiff(p);
-      if (d) bad.push(`${r.id}: ${plain(p).slice(0, 40)}\n   furigana: ${d.mine}\n   analyser: ${d.theirs}`);
+      if (d) bad.push(`${r.id}: ${plain(p).slice(0, 40)}\n   furigana: ${d.mine}\n   analyzer: ${d.theirs}`);
     }
     expect(bad, bad.join('\n')).toEqual([]);
   });
@@ -109,12 +109,12 @@ describe('dialogues and compositions', () => {
     for (const p of PROMPTS) for (const t of [p.title, p.model]) if (unmarkedKanji(t)) bad.push(`${p.id}: ${t.slice(0, 30)}`);
     expect(bad).toEqual([]);
   });
-  it('furigana agree with the analyser (apart from its known weak spots)', async () => {
+  it('furigana agree with the analyzer (apart from its known weak spots)', async () => {
     const bad: string[] = [];
     const lines = [...DIALOGUES.flatMap((d) => d.lines.map((l) => [d.id, l.jp])), ...PROMPTS.flatMap((p) => p.model.split(/(?<=。)/).map((s) => [p.id, s]))];
     for (const [id, t] of lines) {
       const d = await furiganaDiff(t);
-      if (d) bad.push(`${id}: ${plain(t)}\n   furigana: ${d.mine}\n   analyser: ${d.theirs}`);
+      if (d) bad.push(`${id}: ${plain(t)}\n   furigana: ${d.mine}\n   analyzer: ${d.theirs}`);
     }
     expect(bad, bad.join('\n')).toEqual([]);
   });

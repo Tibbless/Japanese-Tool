@@ -30,7 +30,7 @@ describe('review cards', () => {
       // the listed reading must be accepted on reading and production cards
       if ((mode === 'reading' || mode === 'produce') && view.typed && !readingMatches(splitForms(v.r)[0], view.typed.accept)) bad.push(`${id}: rejects its own reading`);
       // a reading card must not show the reading in its prompt
-      if (mode === 'reading' && view.prompt.includes(splitForms(v.r)[0]) && hasKanji(view.prompt)) bad.push(`${id}: prompt gives the reading away`);
+      if (mode === 'reading' && (view.rubyPrompt || (view.prompt.includes(splitForms(v.r)[0]) && hasKanji(view.prompt)))) bad.push(`${id}: prompt gives the reading away`);
     }
     expect(built).toBeGreaterThan(30000);
     expect(bad.slice(0, 30), `${bad.length} problems`).toEqual([]);
@@ -103,5 +103,18 @@ describe('wrong-answer feedback', () => {
     expect(readingSlip('てかみ', 'てがみ')).toMatch(/voicing/);
     expect(readingSlip('きよう', 'きょう')).toMatch(/small ゃ\/ゅ\/ょ/);
     expect(explainMiss(c, 'kana:シ:read', 'tsu').join(' ')).toMatch(/ツ/);
+  });
+});
+
+describe('furigana on words met before their kanji', () => {
+  it('shows furigana until the kanji are learned, then not', async () => {
+    const { useStore } = await import('../src/lib/store');
+    const id = 'vocab:写真|しゃしん:meaning';
+    useStore.setState({ cards: {} });
+    expect(viewFor(c, id)!.prompt).toBe('{写真|しゃしん}');
+    const known = { state: 2, stability: 30 } as never;
+    useStore.setState({ cards: { 'kanji:写:meaning': known, 'kanji:真:meaning': known } });
+    expect(viewFor(c, id)!.prompt).toBe('写真');
+    useStore.setState({ cards: {} });
   });
 });

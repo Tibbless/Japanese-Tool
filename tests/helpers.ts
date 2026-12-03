@@ -10,7 +10,7 @@ let content: Promise<Content> | null = null;
 export const getContent = () => (content ??= loadContent());
 
 let parser: { tok: { tokenize: (s: string) => { surface: string; details: string[] }[] }; dict: Dict } | null = null;
-/** The real analyser (Lindera + IPADIC) and full JMdict, as the parser worker uses them. */
+/** The real analyzer (Lindera + IPADIC) and full JMdict, as the parser worker uses them. */
 export async function getParser() {
   if (!parser) {
     const dir = path.join(root, 'node_modules', 'lindera-wasm-ipadic-web');
@@ -27,8 +27,8 @@ export async function parse(text: string): Promise<MWord[]> {
   const p = await getParser();
   return analyze(p.tok.tokenize(text).map((t): RawTok => ({ s: t.surface, d: t.details })), p.dict);
 }
-/** Kana reading of a plain text according to the analyser. */
-export async function analyserReading(text: string) {
+/** Kana reading of a plain text according to the analyzer. */
+export async function analyzerReading(text: string) {
   const p = await getParser();
   return p.tok.tokenize(text).map((t) => (t.details[7] && t.details[7] !== '*' ? t.details[7] : t.surface)).join('');
 }

@@ -1,4 +1,4 @@
-// The reader: analyser → learner words, readings, dictionary matches; numbers; composition checks.
+// The reader: analyzer → learner words, readings, dictionary matches; numbers; composition checks.
 import { describe, it, expect, beforeAll } from 'vitest';
 import { getContent, parse } from './helpers';
 import type { Content } from '../src/lib/data';
@@ -13,7 +13,7 @@ beforeAll(async () => { c = await getContent(); });
 
 const word = async (sentence: string, text: string) => (await parse(sentence)).find((w) => w.text === text);
 
-describe('analyser words', () => {
+describe('analyzer words', () => {
   it('groups inflections and names the form', async () => {
     const cases: [string, string, string, RegExp][] = [
       ['彼は会社を辞めさせられた。', '辞めさせられた', '辞める', /causative.*passive.*past/],
@@ -69,7 +69,7 @@ describe('reader tokens', () => {
     expect(toks.find((t) => t.text.startsWith('七時半'))?.reading).toBe('しちじはん');
     expect(toks.find((t) => t.text === '行きます')?.vocab?.w).toBe('行く');
   });
-  it('link analyser words to the study list by spelling and reading', async () => {
+  it('link analyzer words to the study list by spelling and reading', async () => {
     const lex = lexiconFor(c);
     for (const [s, text, id] of [['毎朝起きます', '起きます', '起きる|おきる'], ['映画を見た', '見た', '見る|みる'], ['大人になる', 'なる', 'なる|なる']]) {
       const w = (await parse(s)).find((x) => x.text === text)!;

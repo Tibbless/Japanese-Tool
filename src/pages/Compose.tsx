@@ -71,7 +71,7 @@ function Editor({ p, onBack }: { p: Prompt; onBack: () => void }) {
       setFindings(reviewComposition(text, p, words, (w) => (lex ? vocabFor(lex, w) : undefined), Math.min(5, level), kana));
       save(p.id, text);
     } catch (e) {
-      setFindings([{ kind: 'warn', text: `The analyser couldn't load (${(e as Error).message}). Only the length was checked: ${len} characters.` }]);
+      setFindings([{ kind: 'warn', text: `The analyzer couldn't load (${(e as Error).message}). Only the length was checked: ${len} characters.` }]);
     } finally { setBusy(false); }
   };
 
